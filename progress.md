@@ -72,6 +72,7 @@ Built in this milestone. Arrows were already drawn at 2.5 px (4 px for `==>`) be
 - [x] Reduce Transparency (solid background instead of glass) and Reduce Motion (no zoom animation) fallbacks
 - [x] Unit tests for zoom clamping, fit, the palettes, and contrast are written in `CanvasTests.swift`. They have not been run through the test target (see M2); the same checks passed when run directly
 - [x] Unit tests for the grid default, the stored background, and the saved view (in `CanvasTests.swift`; same checks passed when run directly, including through a save, fetch, and duplicate)
+- [x] Visual leak audit (an app background showing at the edge of another monitor): the only window the app creates itself is the hidden thumbnail window, so it is now fully transparent, click-through, can't take focus, and is hidden after every thumbnail. The default window size is 1000 × 680 so it fits a 1080-point portrait display. I could not reproduce the leak, so it still needs your confirmation
 - [ ] Look through the canvas once in the running app (I could not click through it): background buttons, grid button, zoom controls, pinch, ⌘-scroll, drag, double-click, window resize, presentation mode, reopening a diagram at its saved view
 
 Also changed in M3: thumbnails are now made by an off-screen web view (`ThumbnailService`), so they always show the whole diagram on its background and don't change your zoom.

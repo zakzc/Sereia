@@ -29,6 +29,8 @@ final class ThumbnailService {
 
         let window = offscreenWindow()
         window.orderFrontRegardless()
+        // Whatever happens below, the window goes away again.
+        defer { window.orderOut(nil) }
 
         renderer.setPalette(background, solidBackground: true, showsGrid: showsGrid)
         guard case .success(let size) = await renderer.render(code), size.width > 0, size.height > 0 else {
@@ -41,16 +43,29 @@ final class ThumbnailService {
         return await renderer.snapshotPNG(width: Self.imageWidth)
     }
 
+    /// A window that can never be seen or used. WebKit only draws a web view that is in a window, but this
+    /// window must never show up on any display, even if macOS moves it when the displays change.
+    /// So it is fully transparent, click-through, can't take focus, and is hidden again after every thumbnail.
+    private final class HiddenWindow: NSWindow {
+        override var canBecomeKey: Bool { false }
+        override var canBecomeMain: Bool { false }
+    }
+
     private func offscreenWindow() -> NSWindow {
         if let window { return window }
-        let window = NSWindow(contentRect: NSRect(origin: CGPoint(x: -30_000, y: -30_000), size: Self.pageSize),
-                              styleMask: [.borderless],
-                              backing: .buffered,
-                              defer: false)
+        let window = HiddenWindow(contentRect: NSRect(origin: CGPoint(x: -30_000, y: -30_000), size: Self.pageSize),
+                                  styleMask: [.borderless],
+                                  backing: .buffered,
+                                  defer: false)
         window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.ignoresMouseEvents = true
         window.hasShadow = false
-        window.collectionBehavior = [.transient, .ignoresCycle, .stationary]
+        window.canHide = false
+        window.animationBehavior = .none
+        window.collectionBehavior = [.transient, .ignoresCycle, .stationary, .fullScreenNone]
         window.isExcludedFromWindowsMenu = true
         window.contentView = renderer.webView
         self.window = window

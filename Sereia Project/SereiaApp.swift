@@ -17,7 +17,8 @@ import SwiftData
             GalleryView()
         }
         .modelContainer(container)
-        .defaultSize(width: 1100, height: 720)
+        // Small enough to open fully inside a portrait 1080-point-wide display, so it never reaches onto the next one.
+        .defaultSize(width: 1000, height: 680)
         .commands { CanvasCommands() }
     }
 }
