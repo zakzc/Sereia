@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="translate(-118 14)">
+    <!-- Long hair behind the body -->
+    <path d="M512 110 C352 110 300 250 300 390 C300 510 272 585 322 652 L702 652 C752 585 724 510 724 390 C724 250 672 110 512 110 Z" fill="#3A3AE0"/>
+    <!-- Tail: a solid shape that curves down and to the right -->
+    <path d="M384 640 C372 800 450 900 582 906 C694 910 762 852 778 782 C760 772 742 760 724 744 C692 792 640 792 628 700 L628 640 Z" fill="#5252F0"/>
+    <!-- Fluke -->
+    <path d="M766 796 C772 748 828 716 896 724 C872 752 870 776 880 798 C906 806 934 802 958 790 C930 846 850 862 790 830 Z" fill="#4343E8"/>
+    <!-- Torso -->
+    <path d="M396 560 C396 508 440 492 512 492 C584 492 628 508 628 560 L644 668 C644 700 600 716 512 716 C424 716 380 700 380 668 Z" fill="#5252F0"/>
+    <!-- Shoulders and arms -->
+    <path d="M396 560 C380 540 352 544 346 580 L342 650 C340 676 372 684 384 662 L400 600 Z" fill="#ECECF3"/>
+    <path d="M628 560 C644 540 672 544 678 580 L682 650 C684 676 652 684 640 662 L624 600 Z" fill="#ECECF3"/>
+    <!-- Neck and face -->
+    <rect x="478" y="440" width="68" height="70" rx="20" fill="#DADAE6"/>
+    <ellipse cx="512" cy="330" rx="124" ry="142" fill="#F1F1F6"/>
+    <!-- Fringe -->
+    <path d="M388 336 C388 232 446 186 512 186 C578 186 636 232 636 336 C604 284 566 258 512 258 C458 258 420 284 388 336 Z" fill="#3A3AE0"/>
+    <!-- Face details -->
+    <ellipse cx="466" cy="352" rx="10" ry="13" fill="#3A3AE0"/>
+    <ellipse cx="558" cy="352" rx="10" ry="13" fill="#3A3AE0"/>
+    <path d="M490 412 C504 424 520 424 534 412" fill="none" stroke="#3A3AE0" stroke-width="10" stroke-linecap="round"/>
+  </g>
+</svg>

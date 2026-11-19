@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- Everything is local: no network is used. Mermaid is bundled as mermaid.min.js. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src file: 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'">
+<style>
+    :root { color-scheme: light dark; --line-color: #000; }
+    @media (prefers-color-scheme: dark) { :root { --line-color: #fff; } }
+    html, body { margin: 0; padding: 0; background: transparent; }
+    #diagram { display: flex; justify-content: center; padding: 24px; }
+    #diagram svg { max-width: none; height: auto; }
+
+    /* Mermaid 12 draws connectors very thin (about 1px). These rules make arrows and lines easier to see.
+       !important is needed because Mermaid writes its own, more specific, styles and inline styles. */
+    #diagram svg .edge-thickness-normal,
+    #diagram svg path.flowchart-link,
+    #diagram svg .relation,
+    #diagram svg .transition,
+    #diagram svg .relationshipLine,
+    #diagram svg .messageLine0,
+    #diagram svg .messageLine1 { stroke-width: 2.5px !important; }
+
+    /* Lines drawn with "==>" stay heavier than normal ones. */
+    #diagram svg .edge-thickness-thick,
+    #diagram svg path.flowchart-link.edge-thickness-thick { stroke-width: 4px !important; }
+
+    /* Arrows and lines are black on a light background and white on a dark one. */
+    #diagram svg .edge-thickness-normal,
+    #diagram svg .edge-thickness-thick,
+    #diagram svg path.flowchart-link,
+    #diagram svg .relation,
+    #diagram svg .transition,
+    #diagram svg .relationshipLine,
+    #diagram svg .messageLine0,
+    #diagram svg .messageLine1 { stroke: var(--line-color) !important; }
+
+    /* Arrowheads: a stroke around the fill makes them bigger and bolder, in the same color as the lines. */
+    #diagram svg marker path {
+        stroke-width: 1.5px !important;
+        stroke: var(--line-color) !important;
+        fill: var(--line-color) !important;
+    }
+    /* Round markers (such as the entity-relationship ones) are often hollow, so only their outline changes. */
+    #diagram svg marker circle { stroke: var(--line-color) !important; }
+</style>
+<script src="mermaid.min.js"></script>
+</head>
+<body>
+<div id="diagram"></div>
+<script>
+(function () {
+    // One minimal valid sample per diagram type. Used to find out which types this Mermaid build supports.
+    const samples = {
+        "Flowchart": "flowchart TD\n  A-->B",
+        "Sequence": "sequenceDiagram\n  A->>B: hi",
+        "Class": "classDiagram\n  class A",
+        "State": "stateDiagram-v2\n  [*] --> A",
+        "Entity Relationship": "erDiagram\n  A ||--o{ B : has",
+        "User Journey": "journey\n  title T\n  section S\n    Task: 5: Me",
+        "Gantt": "gantt\n  dateFormat YYYY-MM-DD\n  section S\n  Task :a1, 2024-01-01, 1d",
+        "Pie": "pie\n  \"A\" : 1",
+        "Mindmap": "mindmap\n  root((R))\n    A",
+        "Timeline": "timeline\n  title T\n  2020 : A",
+        "Git graph": "gitGraph\n  commit",
+        "Quadrant chart": "quadrantChart\n  x-axis L --> R\n  y-axis L --> H\n  A: [0.3, 0.6]",
+        "Requirement": "requirementDiagram\n  requirement r {\n    id: 1\n    text: t\n    risk: low\n    verifymethod: test\n  }",
+        "C4": "C4Context\n  Person(a, \"A\")",
+        "Sankey": "sankey-beta\n\nA,B,1",
+        "XY chart": "xychart-beta\n  x-axis [a, b]\n  bar [1, 2]",
+        "Block": "block-beta\n  a b",
+        "Packet": "packet-beta\n  0-7: \"Field\"",
+        "Kanban": "kanban\n  Todo\n    t1[Task]",
+        "Architecture": "architecture-beta\n  service db(database)[DB]",
+        "Radar": "radar-beta\n  axis a, b, c\n  curve x{1, 2, 3}",
+        "Treemap": "treemap-beta\n  \"Root\"\n    \"Leaf\": 1"
+    };
+
+    let counter = 0;
+
+    function configure(options) {
+        mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: "strict",
+            suppressErrorRendering: true,
+            theme: (options && options.theme) || "default"
+        });
+    }
+
+    // Pull a line number out of a Mermaid error, if it has one.
+    function errorLine(error) {
+        if (error && error.hash && error.hash.loc && error.hash.loc.first_line) {
+            return error.hash.loc.first_line;
+        }
+        const match = /line (\d+)/i.exec((error && error.message) || "");
+        return match ? parseInt(match[1], 10) : null;
+    }
+
+    // Always returns a JSON string, so Swift can decode it with Codable.
+    async function render(code, options) {
+        try {
+            configure(options);
+            counter += 1;
+            const result = await mermaid.render("sereia-svg-" + counter, code);
+            document.getElementById("diagram").innerHTML = result.svg;
+            return JSON.stringify({ ok: true });
+        } catch (error) {
+            return JSON.stringify({
+                ok: false,
+                message: String((error && error.message) || error),
+                line: errorLine(error)
+            });
+        }
+    }
+
+    // Names of the diagram types that this Mermaid build can parse.
+    async function supportedDiagramTypes() {
+        configure({});
+        const supported = [];
+        for (const [name, sample] of Object.entries(samples)) {
+            try {
+                if (await mermaid.parse(sample, { suppressErrors: true })) { supported.push(name); }
+            } catch (error) { /* not supported */ }
+        }
+        return JSON.stringify(supported);
+    }
+
+    // Mermaid does not expose its version as a property, but its built-in "info" diagram prints it ("v12.3.0").
+    async function version() {
+        try {
+            configure({});
+            const result = await mermaid.render("sereia-version", "info");
+            const match = /v(\d+\.\d+\.\d+[\w.\-]*)/.exec(result.svg);
+            return match ? match[1] : "unknown";
+        } catch (error) {
+            return "unknown";
+        }
+    }
+
+    // Self-check: true if the page can NOT reach the network (a remote request must fail).
+    async function isNetworkBlocked() {
+        try {
+            await fetch("https://example.com/", { mode: "no-cors", cache: "no-store" });
+            return false;
+        } catch (error) {
+            return true;
+        }
+    }
+
+    // The on-screen rectangle of the current diagram, with a little padding, or null if nothing is drawn.
+    function diagramBounds() {
+        const svg = document.querySelector("#diagram svg");
+        if (!svg) { return "null"; }
+        const rect = svg.getBoundingClientRect();
+        const pad = 12;
+        return JSON.stringify({
+            x: rect.x - pad, y: rect.y - pad,
+            width: rect.width + 2 * pad, height: rect.height + 2 * pad
+        });
+    }
+
+    window.sereia = {
+        diagramBounds: diagramBounds,
+        render: render,
+        supportedDiagramTypes: supportedDiagramTypes,
+        version: version,
+        isNetworkBlocked: isNetworkBlocked
+    };
+})();
+</script>
+</body>
+</html>

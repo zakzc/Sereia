@@ -1,0 +1,118 @@
+# Sereia — Progress
+
+Legend: `[ ]` to do, `[x]` done. See `spec.md` (v3) for details.
+
+## M0: Project setup
+- [x] Write `spec.md`
+- [x] Write `progress.md`
+- [x] Elaborate spec: extended Mermaid and UI design (v2)
+- [x] Rename the app to "Sereia": `SereiaApp`, product name, display name (redone in the new project)
+- [x] Move `spec.md` and `progress.md` to the project root so they aren't bundled into the app
+- [ ] Rename the Xcode target and scheme from `Sereia Project` to `Sereia` (not possible with the available tools; do it in Xcode). The `.xcodeproj` is now `Sereia Project.xcodeproj`.
+- [x] Set deployment target (macOS 26.0), macOS-only, bundle identifier `com.zakzangrando.Sereia`
+- [x] App Sandbox enabled. Outgoing network connections are on because WebKit won't start without them (found in M1); remote content is blocked in the page instead.
+- [x] Create folder structure (Models, Services, Views, Resources; empty until files are added)
+- [x] Add a unit test target (Swift Testing) and a UI test target (`SereiaTests`, `SereiaUITests`)
+- [ ] Add `SereiaTests` and `SereiaUITests` to the scheme's test plan (the scheme currently runs 0 tests)
+- [x] Resolve open questions; update `spec.md` to v3 (local storage only, no iCloud, macOS 26, local use)
+
+## M1: Skeleton
+- [x] Bundle `mermaid.min.js` (pinned to 12.3.0, checksum verified against npm) and `render.html`, with the MIT license
+- [x] `MermaidRenderer`: WKWebView bridge with `render(code, theme)`; syntax errors come back with a message and line number
+- [x] Block network requests (content rule list, CSP, navigation policy); `securityLevel: strict`
+- [x] Show a hardcoded diagram in a SwiftUI view, working offline (the temporary M1 `ContentView` was removed in M2; the diagram now shows in the temporary editor)
+- [x] Report Mermaid version and supported diagram types from the bundle (version read from Mermaid's `info` diagram; types found by parsing one sample each; all 22 parse)
+- [ ] Look at the window once to confirm the diagram is drawn (render reported success, but I could not take a screenshot)
+- [ ] Untick Target Membership for `spec.md` and `progress.md` in Xcode (they are being copied into the app bundle)
+
+## M2: Library and gallery
+- [x] `MermaidDiagram` SwiftData model (local store only, no CloudKit)
+- [x] `DiagramStore`: create, duplicate, rename, delete, favorite
+- [x] Enforce the 50-diagram limit in the data layer (checked with 13 assertions run against an in-memory store)
+- [x] Recently Deleted (kept 30 days, purged at launch; not counted toward the 50)
+- [x] Restore needs a free slot (disabled at 50/50)
+- [x] Recently Deleted view: Restore, Delete Permanently, Delete All
+- [x] Gallery: card grid and list toggle, thumbnails (thumbnails are captured from the temporary editor after each render)
+- [x] Sidebar: All, Favorites, Recently Deleted
+- [x] Search (title and content) and sort (modified, created, name)
+- [x] "n of 50" counter; disable New/Duplicate at 50 with a message
+- [x] Card context menu; delete confirmation
+- [x] Empty state with template picker (11 core templates, all checked to render)
+- [x] Autosave (SwiftData saves on each change; `modifiedAt` updates on edit)
+- [x] Temporary editor (code + preview) so a diagram can be opened and edited; replaced by M3/M4
+- [ ] Unit tests for the 50-limit boundary: written in `SereiaTests.swift` but not run yet. The test target has no host app. In Xcode: `SereiaTests` > General > Host Application > `Sereia`; then run them
+- [ ] Look through the gallery once in the running app (I launched it with no errors but could not click through it): new, open, edit, rename, duplicate, favorite, delete, restore, search, sort, list view, thumbnails
+
+## M3: Canvas
+- [ ] Full-window canvas with dotted grid (toggleable) and hidden toolbar background
+- [ ] Floating Liquid Glass zoom controls (−, %, +, Fit, 100%) using `GlassEffectContainer`
+- [ ] Zoom range 10%–1000%; keyboard shortcuts (⌘+, ⌘−, ⌘0, ⌘9)
+- [ ] Pinch zoom, ⌘-scroll zoom
+- [ ] Drag, scroll, and spacebar panning with hand cursor
+- [ ] Double-click to fit
+- [ ] Save zoom and pan per diagram
+- [ ] Floating status pill (render status, jump to error)
+- [ ] Full-screen presentation mode
+- [ ] Reduce Transparency / Reduce Motion fallbacks
+- [ ] Unit tests for zoom clamping
+
+## M4: Editor and extended Mermaid
+- [ ] Code panel (inspector) with Code and Config tabs, resizable and hideable
+- [ ] Code editor: line numbers, undo/redo, find/replace
+- [ ] Debounced live preview (~400 ms)
+- [ ] Inline error display with line number; keep last valid render
+- [ ] Layout toggle: code only / split / canvas only
+- [ ] Syntax highlighting including frontmatter
+- [ ] Frontmatter and `%%{init}%%` support
+- [ ] Themes (default, dark, forest, neutral, base) and a theme variable editor
+- [ ] Looks: classic and handDrawn
+- [ ] Layout engines: dagre and ELK (bundle `@mermaid-js/layout-elk`)
+- [ ] KaTeX math, markdown strings, Font Awesome icons
+- [ ] Bundle a curated set of icon packs for Architecture diagrams (check the app size)
+- [ ] Per-diagram theme, look, and layout engine (stored in the frontmatter)
+- [ ] Preserve `accTitle` / `accDescr`
+- [ ] Support all diagram types (core + extended); decide on ZenUML
+- [ ] Template menu and Samples gallery for every diagram type
+- [ ] Link handling: disable click callbacks, confirm before opening URLs
+- [ ] Render regression test: one sample per diagram type
+
+## M5: Export and sharing
+- [ ] Export SVG, PNG (scale/DPI, transparent/solid, padding), PDF
+- [ ] Export `.mmd` and Markdown (fenced `mermaid` block)
+- [ ] Record the Mermaid version with each export
+- [ ] Copy image (⌘⇧C), copy source, copy as Markdown
+- [ ] Drag the rendered image out of the app
+- [ ] Share sheet
+- [ ] Import `.mmd` / `.mermaid` / `.md` (multiple blocks; respect the 50 limit, and tell the user if the import is refused or truncated)
+- [ ] Import mermaid.live links (pako decode)
+- [ ] Unit tests for import/export parsing and link decoding
+
+## M6: Polish
+- [x] App icon artwork: a mermaid in the style of `mermaid.png`, drawn as a vector (`Design/AppIcon.svg`) and exported to `AppIcon.appiconset` (16 to 1024 px, transparent background)
+- [ ] Select the icon in Xcode: target `Sereia Project` > General > App Icons > App Icon = `AppIcon` (my tools can't set `ASSETCATALOG_COMPILER_APPICON_NAME`; until then the icon isn't compiled into the app)
+- [ ] Untick Target Membership for `mermaid.png` (it is being copied into the app bundle); delete it if you no longer need the 128 px original
+- [ ] Check how macOS 26 draws the transparent icon in the Dock (it may add its own plate behind it)
+- [ ] Version history (last 20 snapshots) — nice-to-have
+- [ ] Settings window: General (default theme, follow system, grid, auto-fit), Editor (font, line numbers, wrap, debounce), Rendering (look, layout engine, security level, icon packs), About (Mermaid version)
+- [ ] Menus and shortcuts: ⌘N, ⌘D, ⌘E, ⌘F, ⌘⇧C, ⌘⌥I, ⌘⇧F
+- [ ] Multiple windows
+- [ ] Accessibility pass (VoiceOver, `accTitle`/`accDescr`, keyboard-only navigation, contrast, text size)
+- [ ] Performance check: a diagram under 200 nodes renders in under 500 ms
+- [ ] UI tests (create and edit, zoom readout, delete at 50/50 frees a slot)
+- [ ] Manual checks: offline launch, data survives relaunch, invalid syntax, dark mode
+
+## Optional / later
+- [ ] Minimap
+- [ ] Folders and tags
+- [ ] ZenUML (decide in M4)
+- [ ] Per-diagram `loose` security level, with a warning
+
+## Decisions
+- "Extended Mermaid" = spec section 2.2
+- Recently Deleted does not count toward the 50
+- Local storage only; no iCloud or iCloud Drive
+- macOS 26 minimum
+- Local use only (no App Store, no notarization)
+
+## Open questions
+None at the moment.
