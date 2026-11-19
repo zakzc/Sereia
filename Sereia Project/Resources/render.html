@@ -6,11 +6,15 @@
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src file: 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'">
 <style>
-    :root { color-scheme: light dark; --line-color: #000; }
-    @media (prefers-color-scheme: dark) { :root { --line-color: #fff; } }
-    html, body { margin: 0; padding: 0; background: transparent; }
-    #diagram { display: flex; justify-content: center; padding: 24px; }
-    #diagram svg { max-width: none; height: auto; }
+    /* The arrow color comes from the canvas palette (Swift sets it with setPalette). */
+    :root { --line-color: #4A4A4A; }
+
+    /* The page is a transparent canvas: the background and the grid are drawn by the app behind it.
+       Swift moves and zooms the diagram with setView(). */
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+    /* Hidden until Swift has placed it with setView(), so it never flashes at the top-left corner. */
+    #diagram { position: absolute; left: 0; top: 0; transform-origin: 0 0; visibility: hidden; }
+    #diagram svg { display: block; max-width: none; }
 
     /* Mermaid 12 draws connectors very thin (about 1px). These rules make arrows and lines easier to see.
        !important is needed because Mermaid writes its own, more specific, styles and inline styles. */
@@ -26,7 +30,7 @@
     #diagram svg .edge-thickness-thick,
     #diagram svg path.flowchart-link.edge-thickness-thick { stroke-width: 4px !important; }
 
-    /* Arrows and lines are black on a light background and white on a dark one. */
+    /* Arrows and lines use the palette's arrow color. */
     #diagram svg .edge-thickness-normal,
     #diagram svg .edge-thickness-thick,
     #diagram svg path.flowchart-link,
@@ -36,14 +40,18 @@
     #diagram svg .messageLine0,
     #diagram svg .messageLine1 { stroke: var(--line-color) !important; }
 
-    /* Arrowheads: a stroke around the fill makes them bigger and bolder, in the same color as the lines. */
-    #diagram svg marker path {
-        stroke-width: 1.5px !important;
-        stroke: var(--line-color) !important;
-        fill: var(--line-color) !important;
-    }
-    /* Round markers (such as the entity-relationship ones) are often hollow, so only their outline changes. */
+    /* Arrowheads: a stroke around the shape makes them bigger and bolder, in the same color as the lines. */
+    #diagram svg marker path,
+    #diagram svg marker polygon,
     #diagram svg marker circle { stroke: var(--line-color) !important; }
+    #diagram svg marker path { stroke-width: 1.5px !important; }
+
+    /* Solid arrowheads (flowchart, sequence, state, ...) are filled with the arrow color.
+       Class-diagram markers keep their own fill, because hollow or filled has a meaning there
+       (inheritance and aggregation are hollow, composition and dependency are filled). */
+    #diagram svg marker:not(.marker) path,
+    #diagram svg marker.composition path,
+    #diagram svg marker.dependency path { fill: var(--line-color) !important; }
 </style>
 <script src="mermaid.min.js"></script>
 </head>
@@ -103,8 +111,20 @@
             configure(options);
             counter += 1;
             const result = await mermaid.render("sereia-svg-" + counter, code);
-            document.getElementById("diagram").innerHTML = result.svg;
-            return JSON.stringify({ ok: true });
+            const host = document.getElementById("diagram");
+            host.innerHTML = result.svg;
+
+            // Draw the diagram at its natural size (Mermaid sets width="100%"), so zooming is exact.
+            const svg = host.querySelector("svg");
+            const box = svg.viewBox.baseVal;
+            const width = (box && box.width) || svg.getBoundingClientRect().width;
+            const height = (box && box.height) || svg.getBoundingClientRect().height;
+            svg.setAttribute("width", width);
+            svg.setAttribute("height", height);
+            svg.style.width = width + "px";
+            svg.style.height = height + "px";
+            svg.style.maxWidth = "none";
+            return JSON.stringify({ ok: true, width: width, height: height });
         } catch (error) {
             return JSON.stringify({
                 ok: false,
@@ -148,20 +168,30 @@
         }
     }
 
-    // The on-screen rectangle of the current diagram, with a little padding, or null if nothing is drawn.
-    function diagramBounds() {
-        const svg = document.querySelector("#diagram svg");
-        if (!svg) { return "null"; }
-        const rect = svg.getBoundingClientRect();
-        const pad = 12;
-        return JSON.stringify({
-            x: rect.x - pad, y: rect.y - pad,
-            width: rect.width + 2 * pad, height: rect.height + 2 * pad
-        });
+    // Sets the arrow color. For thumbnails the page also draws its own background and grid
+    // (in the app, the background and grid are drawn by SwiftUI behind this transparent page).
+    function setPalette(options) {
+        document.documentElement.style.setProperty("--line-color", options.arrow);
+        document.body.style.backgroundColor = options.background || "transparent";
+        if (options.gridDot) {
+            document.body.style.backgroundImage = "radial-gradient(circle, " + options.gridDot + " 1.5px, transparent 1.6px)";
+            document.body.style.backgroundSize = "24px 24px";
+        } else {
+            document.body.style.backgroundImage = "none";
+        }
+    }
+
+    // Moves and zooms the diagram. x and y are where the diagram's top-left corner sits, in points.
+    function setView(x, y, scale, animated) {
+        const host = document.getElementById("diagram");
+        host.style.visibility = "visible";
+        host.style.transition = animated ? "transform 0.2s ease-out" : "none";
+        host.style.transform = "translate(" + x + "px, " + y + "px) scale(" + scale + ")";
     }
 
     window.sereia = {
-        diagramBounds: diagramBounds,
+        setPalette: setPalette,
+        setView: setView,
         render: render,
         supportedDiagramTypes: supportedDiagramTypes,
         version: version,

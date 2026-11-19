@@ -18,5 +18,6 @@ import SwiftData
         }
         .modelContainer(container)
         .defaultSize(width: 1100, height: 720)
+        .commands { CanvasCommands() }
     }
 }

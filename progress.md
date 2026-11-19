@@ -1,6 +1,6 @@
 # Sereia — Progress
 
-Legend: `[ ]` to do, `[x]` done. See `spec.md` (v3) for details.
+Legend: `[ ]` to do, `[x]` done. See `spec.md` (v4) for details.
 
 ## M0: Project setup
 - [x] Write `spec.md`
@@ -44,20 +44,41 @@ Legend: `[ ]` to do, `[x]` done. See `spec.md` (v3) for details.
 - [ ] Look through the gallery once in the running app (I launched it with no errors but could not click through it): new, open, edit, rename, duplicate, favorite, delete, restore, search, sort, list view, thumbnails
 
 ## M3: Canvas
-- [ ] Full-window canvas with dotted grid (toggleable) and hidden toolbar background
-- [ ] Floating Liquid Glass zoom controls (−, %, +, Fit, 100%) using `GlassEffectContainer`
-- [ ] Zoom range 10%–1000%; keyboard shortcuts (⌘+, ⌘−, ⌘0, ⌘9)
-- [ ] Pinch zoom, ⌘-scroll zoom
-- [ ] Drag, scroll, and spacebar panning with hand cursor
-- [ ] Double-click to fit
-- [ ] Save zoom and pan per diagram
-- [ ] Floating status pill (render status, jump to error)
-- [ ] Full-screen presentation mode
-- [ ] Reduce Transparency / Reduce Motion fallbacks
-- [ ] Unit tests for zoom clamping
+Built in this milestone. Arrows were already drawn at 2.5 px (4 px for `==>`) before M3; the palette now sets their color.
+
+**Canvas background and arrow colors** (spec section 3.3)
+- [x] `CanvasBackground` with four palettes in one table: Dark `#1E1E1E` / light gray `#BDBDBD`, Light `#F5F5F5` / dark gray `#4A4A4A`, Solarized `#002B36` / green `#859900`, Sepia `#D8C3A0` / red `#9C2F2F`
+- [x] Four background buttons at the top of the canvas (Liquid Glass group): swatch plus text label, a clear selected state, VoiceOver labels
+- [x] Grid button next to the four background buttons (same glass group, after a divider): toggles the dotted grid, shows its on/off state, has a "Show Grid" / "Hide Grid" label for tooltip and VoiceOver
+- [x] Store the grid choice per diagram (`showsGrid` on `MermaidDiagram`, on by default)
+- [ ] Settings sets the default for new diagrams (moved to the M6 Settings window)
+- [x] Replace the black/white arrow rule in `render.html` with the palette's arrow color (a CSS variable set from Swift); lines and arrowheads follow it. Class-diagram markers keep their own fill, so hollow (inheritance, aggregation) and filled (composition) still differ
+- [x] Apply the background to the canvas, the grid dots, and the gallery thumbnails
+- [x] Store the choice per diagram (`canvasBackground` on `MermaidDiagram`); a new diagram follows the system appearance (Light or Dark)
+- [x] Keep every arrow color at 3 : 1 contrast or better with its background (measured: Dark 8.87, Light 8.13, Solarized 4.69, Sepia 4.28)
+- [x] Checked on all four backgrounds with a flowchart, sequence, class, state, and entity-relationship diagram (rendered images viewed)
+
+**Canvas and navigation**
+- [x] Full-window canvas with a dotted grid (shown or hidden with the grid button above) and hidden toolbar background
+- [x] Floating Liquid Glass zoom controls (−, %, +, Fit, 100%) using `GlassEffectContainer`
+- [x] Zoom range 10%–1000%; View menu shortcuts (⌘+, ⌘−, ⌘0, ⌘9)
+- [x] Pinch zoom, ⌘-scroll zoom
+- [x] Drag and two-finger scroll panning with hand cursor. Space-drag isn't needed, because a plain drag already pans
+- [x] Double-click (or two-finger double-tap) to fit
+- [x] Save zoom and pan per diagram (saved 600 ms after the last change, and only once the user has changed the view; a diagram never moved opens fitted)
+- [x] Floating status pill (render status, error line)
+- [ ] Status pill: click to jump to the error line (moved to M4, which has the real code panel)
+- [x] Full-screen presentation mode (⇧⌘F; Esc leaves)
+- [x] Reduce Transparency (solid background instead of glass) and Reduce Motion (no zoom animation) fallbacks
+- [x] Unit tests for zoom clamping, fit, the palettes, and contrast are written in `CanvasTests.swift`. They have not been run through the test target (see M2); the same checks passed when run directly
+- [x] Unit tests for the grid default, the stored background, and the saved view (in `CanvasTests.swift`; same checks passed when run directly, including through a save, fetch, and duplicate)
+- [ ] Look through the canvas once in the running app (I could not click through it): background buttons, grid button, zoom controls, pinch, ⌘-scroll, drag, double-click, window resize, presentation mode, reopening a diagram at its saved view
+
+Also changed in M3: thumbnails are now made by an off-screen web view (`ThumbnailService`), so they always show the whole diagram on its background and don't change your zoom.
 
 ## M4: Editor and extended Mermaid
-- [ ] Code panel (inspector) with Code and Config tabs, resizable and hideable
+- [ ] Code panel (inspector) with Code and Config tabs, resizable and hideable (M3 has a temporary panel that can be shown or hidden)
+- [ ] Status pill: click to jump to the error line in the code editor
 - [ ] Code editor: line numbers, undo/redo, find/replace
 - [ ] Debounced live preview (~400 ms)
 - [ ] Inline error display with line number; keep last valid render
@@ -77,7 +98,7 @@ Legend: `[ ]` to do, `[x]` done. See `spec.md` (v3) for details.
 - [ ] Render regression test: one sample per diagram type
 
 ## M5: Export and sharing
-- [ ] Export SVG, PNG (scale/DPI, transparent/solid, padding), PDF
+- [ ] Export SVG, PNG (scale/DPI, transparent/solid, padding), PDF, using the diagram's canvas background and arrow color
 - [ ] Export `.mmd` and Markdown (fenced `mermaid` block)
 - [ ] Record the Mermaid version with each export
 - [ ] Copy image (⌘⇧C), copy source, copy as Markdown
@@ -93,7 +114,7 @@ Legend: `[ ]` to do, `[x]` done. See `spec.md` (v3) for details.
 - [ ] Untick Target Membership for `mermaid.png` (it is being copied into the app bundle); delete it if you no longer need the 128 px original
 - [ ] Check how macOS 26 draws the transparent icon in the Dock (it may add its own plate behind it)
 - [ ] Version history (last 20 snapshots) — nice-to-have
-- [ ] Settings window: General (default theme, follow system, grid, auto-fit), Editor (font, line numbers, wrap, debounce), Rendering (look, layout engine, security level, icon packs), About (Mermaid version)
+- [ ] Settings window: General (default canvas background or follow system, grid on for new diagrams, auto-fit), Editor (font, line numbers, wrap, debounce), Rendering (look, layout engine, security level, icon packs), About (Mermaid version)
 - [ ] Menus and shortcuts: ⌘N, ⌘D, ⌘E, ⌘F, ⌘⇧C, ⌘⌥I, ⌘⇧F
 - [ ] Multiple windows
 - [ ] Accessibility pass (VoiceOver, `accTitle`/`accDescr`, keyboard-only navigation, contrast, text size)
@@ -113,6 +134,10 @@ Legend: `[ ]` to do, `[x]` done. See `spec.md` (v3) for details.
 - Local storage only; no iCloud or iCloud Drive
 - macOS 26 minimum
 - Local use only (no App Store, no notarization)
+- Four canvas backgrounds (Dark, Light, Solarized, Sepia) with arrows in light gray, dark gray, green, and red; stored per diagram
+- A grid button next to the background buttons shows or hides the dotted grid (on by default, stored per diagram)
 
 ## Open questions
-None at the moment.
+- Solarized Dark (`#002B36`, assumed) or Solarized Light (`#FDF6E3`)?
+- Should node fills and text follow the palette too? (Only the background and arrows do for now, so text drawn directly on a dark canvas may be hard to read.)
+- Adjust the proposed hex values after seeing them on screen

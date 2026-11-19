@@ -37,9 +37,11 @@ struct DiagramStore {
     // MARK: Creating
 
     @discardableResult
-    func create(title: String = "Untitled", code: String = DiagramTemplate.flowchart.code) throws -> MermaidDiagram {
+    func create(title: String = "Untitled",
+                code: String = DiagramTemplate.flowchart.code,
+                background: CanvasBackground = .systemDefault) throws -> MermaidDiagram {
         guard !isFull else { throw DiagramStoreError.libraryFull }
-        let diagram = MermaidDiagram(title: title, code: code)
+        let diagram = MermaidDiagram(title: title, code: code, background: background)
         context.insert(diagram)
         try context.save()
         return diagram
@@ -48,7 +50,8 @@ struct DiagramStore {
     @discardableResult
     func duplicate(_ diagram: MermaidDiagram) throws -> MermaidDiagram {
         guard !isFull else { throw DiagramStoreError.libraryFull }
-        let copy = MermaidDiagram(title: "\(diagram.title) copy", code: diagram.code)
+        let copy = MermaidDiagram(title: "\(diagram.title) copy", code: diagram.code, background: diagram.canvasBackground)
+        copy.showsGrid = diagram.showsGrid
         copy.thumbnail = diagram.thumbnail
         context.insert(copy)
         try context.save()

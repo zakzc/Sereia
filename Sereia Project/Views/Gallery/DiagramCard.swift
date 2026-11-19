@@ -9,10 +9,10 @@ private struct DiagramThumbnail: View {
         ZStack {
             Rectangle().fill(.quaternary)
             if let data = diagram.thumbnail, let image = NSImage(data: data) {
+                // The thumbnail already has the diagram's background, so it fills the card.
                 Image(nsImage: image)
                     .resizable()
-                    .scaledToFit()
-                    .padding(8)
+                    .scaledToFill()
             } else {
                 Image(systemName: "point.3.connected.trianglepath.dotted")
                     .font(.largeTitle)

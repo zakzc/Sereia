@@ -2,7 +2,8 @@ import WebKit
 
 /// The outcome of rendering a diagram.
 enum MermaidRenderResult: Equatable {
-    case success
+    /// `size` is the diagram's natural size in points.
+    case success(size: CGSize)
     case failure(message: String, line: Int?)
 }
 
@@ -29,16 +30,30 @@ final class MermaidRenderer: NSObject {
     private var preparation: Task<Void, Error>?
     private var loadContinuation: CheckedContinuation<Void, Error>?
 
+    private var isLoaded = false
+    // The latest palette and view, so they can be applied as soon as the page has loaded.
+    private var palette = CanvasBackground.light
+    private var paletteIsSolid = false
+    private var paletteShowsGrid = false
+    private var view = CanvasTransform()
+
     private struct RenderResponse: Decodable {
         let ok: Bool
         let message: String?
         let line: Int?
+        let width: Double?
+        let height: Double?
     }
 
-    override init() {
+    /// - Parameter transparent: `true` for the canvas, where SwiftUI draws the background and grid behind the page.
+    init(transparent: Bool = true) {
         webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         super.init()
         webView.navigationDelegate = self
+        if transparent {
+            // A web view paints a white background by default. This key is the long-standing way to turn that off.
+            webView.setValue(false, forKey: "drawsBackground")
+        }
     }
 
     // MARK: Loading
@@ -81,6 +96,41 @@ final class MermaidRenderer: NSObject {
             loadContinuation = continuation
             webView.loadFileURL(pageURL, allowingReadAccessTo: pageURL.deletingLastPathComponent())
         }
+        isLoaded = true
+        applyPalette()
+        applyView(animated: false)
+    }
+
+    // MARK: Palette and view
+
+    /// Sets the arrow color. With `solidBackground`, the page also paints the background (and grid), for thumbnails.
+    func setPalette(_ palette: CanvasBackground, solidBackground: Bool = false, showsGrid: Bool = false) {
+        self.palette = palette
+        paletteIsSolid = solidBackground
+        paletteShowsGrid = showsGrid
+        applyPalette()
+    }
+
+    /// Moves and zooms the diagram.
+    func setView(_ transform: CanvasTransform, animated: Bool = false) {
+        view = transform
+        applyView(animated: animated)
+    }
+
+    private func applyPalette() {
+        guard isLoaded else { return }
+        let background = paletteIsSolid ? "\"\(palette.backgroundCSS)\"" : "null"
+        let gridDot = paletteIsSolid && paletteShowsGrid ? "\"\(palette.gridDotCSS)\"" : "null"
+        webView.evaluateJavaScript("""
+            window.sereia.setPalette({ arrow: "\(palette.arrowCSS)", background: \(background), gridDot: \(gridDot) })
+            """, completionHandler: nil)
+    }
+
+    private func applyView(animated: Bool) {
+        guard isLoaded else { return }
+        webView.evaluateJavaScript(
+            "window.sereia.setView(\(view.offset.x), \(view.offset.y), \(view.scale), \(animated))",
+            completionHandler: nil)
     }
 
     // MARK: Rendering
@@ -92,7 +142,8 @@ final class MermaidRenderer: NSObject {
             let json = try await callJSON("return await window.sereia.render(code, { theme: theme })",
                                           arguments: ["code": code, "theme": theme])
             let response = try JSONDecoder().decode(RenderResponse.self, from: Data(json.utf8))
-            return response.ok ? .success : .failure(message: response.message ?? "Unknown error", line: response.line)
+            guard response.ok else { return .failure(message: response.message ?? "Unknown error", line: response.line) }
+            return .success(size: CGSize(width: response.width ?? 0, height: response.height ?? 0))
         } catch {
             return .failure(message: error.localizedDescription, line: nil)
         }
@@ -111,22 +162,10 @@ final class MermaidRenderer: NSObject {
         return try JSONDecoder().decode([String].self, from: Data(json.utf8))
     }
 
-    /// A small PNG of the current diagram, for the gallery card. `nil` if nothing is drawn yet.
-    func thumbnailPNG(width: CGFloat = 480) async -> Data? {
-        struct Bounds: Decodable { let x, y, width, height: CGFloat }
-
-        guard let json = try? await callJSON("return window.sereia.diagramBounds()"),
-              let bounds = try? JSONDecoder().decode(Bounds.self, from: Data(json.utf8))
-        else { return nil }
-
-        // Only the part of the diagram that is inside the visible web view can be captured.
-        let rect = CGRect(x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height)
-            .intersection(webView.bounds)
-        guard !rect.isNull, rect.width > 1, rect.height > 1 else { return nil }
-
+    /// A PNG of everything the web view is showing, `width` pixels wide.
+    func snapshotPNG(width: CGFloat) async -> Data? {
         let configuration = WKSnapshotConfiguration()
-        configuration.rect = rect
-        configuration.snapshotWidth = NSNumber(value: Double(min(width, rect.width)))
+        configuration.snapshotWidth = NSNumber(value: Double(width))
         guard let image = try? await webView.takeSnapshot(configuration: configuration),
               let tiff = image.tiffRepresentation,
               let bitmap = NSBitmapImageRep(data: tiff)
