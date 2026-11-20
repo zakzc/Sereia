@@ -1,6 +1,6 @@
 # Sereia — Progress
 
-Legend: `[ ]` to do, `[x]` done. See `spec.md` (v4) for details.
+Legend: `[ ]` to do, `[x]` done. See `spec.md` (v5) for details.
 
 ## M0: Project setup
 - [x] Write `spec.md`
@@ -77,6 +77,58 @@ Built in this milestone. Arrows were already drawn at 2.5 px (4 px for `==>`) be
 
 Also changed in M3: thumbnails are now made by an off-screen web view (`ThumbnailService`), so they always show the whole diagram on its background and don't change your zoom.
 
+## M3.5: Interactive highlighting
+Spec section 3.5, built from the "Interactive repo dependency graph" spec (20 Nov 2026). It sits between M3 and M4 so later milestones keep their numbers. Build in this order, and check each step by eye before the next.
+
+Decided: Direct and Chain both ship (Direct is the default); Flowchart, Class, and Entity Relationship first, State later; each background gets its own blue and orange pair; status wording "N outgoing, M incoming"; Esc clears a pin first in presentation mode; the highlight logic keeps its tests.
+
+1. **Read the graph**
+- [ ] `diagramGraph()` in `render.html`: after each render, list the nodes (`id`, label) and the edges (`id`, `from`, `to`) of the diagram
+- [ ] Take edge ends from Mermaid's parsed data where it exists; use the element ids only as a fallback (ids can contain underscores)
+- [ ] Check by eye on Flowchart, Class, and Entity Relationship: the node count and edge count match the code, and a node you know has three edges shows three
+- [ ] Empty or unsupported diagram: no highlighting, no hint, no error
+
+2. **Pointer events reach the page**
+- [ ] Rework the M3 interaction layer: it keeps scroll and pinch, and lets plain mouse events through to the page
+- [ ] The page reports hover (enter and leave a node), click, drag deltas, and double-click to Swift
+- [ ] Panning, ⌘-scroll, pinch, double-click to fit, and the hand cursor still work exactly as in M3
+- [ ] A click is a press and release under about 4 points; anything longer is a pan and never changes the highlight
+
+3. **Pure logic in Swift** (`DiagramGraph`, `HighlightSelection`)
+- [ ] `outgoing` and `incoming` lookups, computed from the edges and never stored
+- [ ] `selected` is `hovered` if set, otherwise `pinned`
+- [ ] Connected set: Direct, and Chain with `reach`; cycles and self-loops are safe
+- [ ] Node and edge styles: opacity 1, 0.25, 0.08; blue for outgoing, orange for incoming
+- [ ] Status text: `<label>: N outgoing (blue), M incoming (orange)`, and the idle hint
+- [ ] Unit tests for all of the above
+
+4. **Hover highlight**
+- [ ] Dim the unconnected nodes (25%) and edges (8%); draw highlighted edges last
+- [ ] Highlighted lines are 1.6 times thicker; blue outgoing, orange incoming
+- [ ] Three arrowhead sets: normal, blue, orange
+- [ ] Status pill shows the highlight text, and the idle hint when nothing is selected
+- [ ] Mouse leave resets; Reduce Motion means no fade, otherwise about 120 ms
+
+5. **Click to pin**
+- [ ] Click a node to pin and click again to unpin; click empty space to clear
+- [ ] Hover previews on top of a pin; pin symbol on the status pill
+- [ ] Esc clears a pin; in presentation mode the first Esc clears and the second leaves
+- [ ] Keyboard: Tab between nodes, Enter or Space to pin
+- [ ] VoiceOver reads each node as, for example, "Start, 2 outgoing, 1 incoming"
+
+6. **Chain mode**
+- [ ] `Direct | Chain` control after a divider in the canvas buttons, shown only for diagrams that can be highlighted
+- [ ] Chain highlights everything reached and everything reaching, with the blue and orange edge rules from spec section 3.5
+
+7. **Colors and checks**
+- [ ] Highlight colors per background, in the `CanvasBackground` table: Dark `#5AA9FF` / `#FF8A4C`, Light `#1A5FB4` / `#C2410C`, Solarized `#4FA3FF` / `#FF7A3D`, Sepia `#0B3F8A` / `#8A3A00` (blue / orange; measured 4.6 to 7.1 : 1). The single pair `#378ADD` / `#D85A30` fails on Sepia and is not used
+- [ ] Unit test: every highlight color keeps at least 3 : 1 against its background
+- [ ] Look at Sepia's dark orange first, since its normal arrows are red
+- [ ] Look at all four backgrounds on each supported type; adjust the 8% edge dimming if it looks wrong
+- [ ] Thumbnails, exports, and copied images never include a highlight
+- [ ] A highlight change updates in under 50 ms on a 200-node diagram, and panning stays smooth
+- [ ] Look through the highlight in the running app (hover, click, drag, keyboard)
+
 ## M4: Editor and extended Mermaid
 - [ ] Code panel (inspector) with Code and Config tabs, resizable and hideable (M3 has a temporary panel that can be shown or hidden)
 - [ ] Status pill: click to jump to the error line in the code editor
@@ -128,6 +180,7 @@ Also changed in M3: thumbnails are now made by an off-screen web view (`Thumbnai
 - [ ] Folders and tags
 - [ ] ZenUML (decide in M4)
 - [ ] Per-diagram `loose` security level, with a warning
+- [ ] Highlighting for State diagrams (needs Mermaid's parsed data), then Mindmap, Block, and Sequence
 
 ## Decisions
 - "Extended Mermaid" = spec section 2.2
@@ -137,8 +190,16 @@ Also changed in M3: thumbnails are now made by an off-screen web view (`Thumbnai
 - Local use only (no App Store, no notarization)
 - Four canvas backgrounds (Dark, Light, Solarized, Sepia) with arrows in light gray, dark gray, green, and red; stored per diagram
 - A grid button next to the background buttons shows or hides the dotted grid (on by default, stored per diagram)
+- Interactive highlighting (M3.5): hover previews, click pins; direct connections stay at full opacity and the rest dims; outgoing lines blue, incoming orange; state lives with the open diagram and is never saved
+- Only the highlight behavior of the "Interactive repo dependency graph" spec is used. Its extractor, layout, `graph.json`, and viewer parts are not
+- Highlight rules are pure Swift and tested; the page only reports events and applies styles
+- Highlight is view-only: thumbnails and exports never include it
+- Direct and Chain both ship, with Direct as the default; Flowchart, Class, and Entity Relationship first (State later)
+- Each background gets its own blue and orange highlight pair, chosen for visibility; status wording is "N outgoing, M incoming"; Esc clears a pin before leaving presentation mode (may change after real use); the highlight tests are kept
 
 ## Open questions
 - Solarized Dark (`#002B36`, assumed) or Solarized Light (`#FDF6E3`)?
 - Should node fills and text follow the palette too? (Only the background and arrows do for now, so text drawn directly on a dark canvas may be hard to read.)
 - Adjust the proposed hex values after seeing them on screen
+- Is the 8% edge dimming right for 2.5 px lines? (Check on screen.)
+- Do the per-background highlight colors look clear on screen? (Sepia first.)
