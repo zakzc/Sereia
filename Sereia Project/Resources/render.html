@@ -7,7 +7,12 @@
       content="default-src 'none'; script-src file: 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'">
 <style>
     /* The arrow color comes from the canvas palette (Swift sets it with setPalette). */
-    :root { --line-color: #4A4A4A; }
+    :root {
+        --line-color: #4A4A4A;
+        --hl-out: #1A5FB4;    /* highlight: lines to the nodes the selected node points to */
+        --hl-in: #C2410C;     /* highlight: lines from the nodes that point to the selected node */
+        --hl-focus: #0A84FF;  /* keyboard focus ring */
+    }
 
     /* The page is a transparent canvas: the background and the grid are drawn by the app behind it.
        Swift moves and zooms the diagram with setView(). */
@@ -52,6 +57,35 @@
     #diagram svg marker:not(.marker) path,
     #diagram svg marker.composition path,
     #diagram svg marker.dependency path { fill: var(--line-color) !important; }
+
+    /* ---- Highlighting (Swift decides what is highlighted; these rules only draw it) ---- */
+
+    /* Nodes that are not connected to the selected node fade out. */
+    #diagram svg.hl-active g.node:not(.hl-connected) { opacity: 0.25; }
+    /* Edges (and their labels) that are not connected fade out even more. */
+    #diagram svg.hl-active path.hl-dim,
+    #diagram svg.hl-active g.edgeLabel.hl-dim { opacity: 0.08; }
+
+    /* Lines to the nodes the selected one points to are blue, lines from nodes that point to it are orange.
+       Both are 1.6 times thicker than normal (2.5 px becomes 4 px, and heavy 4 px lines become 6.4 px). */
+    #diagram svg path.hl-out { stroke: var(--hl-out) !important; stroke-width: 4px !important; }
+    #diagram svg path.hl-in { stroke: var(--hl-in) !important; stroke-width: 4px !important; }
+    #diagram svg path.hl-out.edge-thickness-thick,
+    #diagram svg path.hl-in.edge-thickness-thick { stroke-width: 6.4px !important; }
+
+    /* Arrowheads: Swift swaps an edge to a copy of its marker that has the highlight color. */
+    #diagram svg marker.hl-out path, #diagram svg marker.hl-out polygon, #diagram svg marker.hl-out circle { stroke: var(--hl-out) !important; }
+    #diagram svg marker.hl-in path, #diagram svg marker.hl-in polygon, #diagram svg marker.hl-in circle { stroke: var(--hl-in) !important; }
+    #diagram svg marker.hl-out [data-hl-fill] { fill: var(--hl-out) !important; }
+    #diagram svg marker.hl-in [data-hl-fill] { fill: var(--hl-in) !important; }
+
+    /* The node with keyboard focus gets a ring. */
+    #diagram svg g.node.hl-focus { filter: drop-shadow(0 0 3px var(--hl-focus)) drop-shadow(0 0 1px var(--hl-focus)); }
+
+    /* A short fade, unless the user turned on Reduce Motion (then Swift leaves hl-animate off). */
+    #diagram svg.hl-animate g.node,
+    #diagram svg.hl-animate path,
+    #diagram svg.hl-animate g.edgeLabel { transition: opacity 0.12s ease-out; }
 </style>
 <script src="mermaid.min.js"></script>
 </head>
@@ -86,6 +120,209 @@
     };
 
     let counter = 0;
+
+    // ---- The graph of the drawn diagram, for highlighting ----
+
+    let nodeElements = new Map();    // node id -> <g class="node">
+    let nodeIds = new Map();         // <g class="node"> -> node id
+    let edgeElements = new Map();    // edge id -> { path, label }
+    let edgeOrder = [];              // the edge paths in their drawn order
+    let edgesReordered = false;
+
+    // Reads the nodes and edges of the diagram that was just drawn.
+    // The ends of each edge come from Mermaid's own parsed data. The ids on the drawn elements
+    // are only used to find which element belongs to which node or edge.
+    // Supported: flowchart, class, and entity-relationship diagrams. Anything else returns an empty graph.
+    async function buildGraph(code, svg) {
+        nodeElements = new Map(); nodeIds = new Map(); edgeElements = new Map(); edgeOrder = []; edgesReordered = false;
+        const empty = { kind: "unsupported", nodes: [], edges: [] };
+
+        let diagram;
+        try {
+            diagram = await mermaid.mermaidAPI.getDiagramFromText(code);
+        } catch (error) {
+            return empty;
+        }
+        const db = diagram.db;
+        const kind = diagram.type;
+
+        const drawnNodes = Array.from(svg.querySelectorAll("g.node"));
+        const drawnPaths = new Map();
+        svg.querySelectorAll("path[data-edge='true']").forEach(path => drawnPaths.set(path.getAttribute("data-id"), path));
+        const nodes = [];
+        const edges = [];
+
+        function addNode(id, label, element) {
+            if (nodeElements.has(id)) { return; }
+            nodeElements.set(id, element);
+            nodeIds.set(element, id);
+            nodes.push({ id: id, label: label });
+        }
+
+        // Only edges whose two ends are drawn nodes count (an edge to a subgraph box is skipped).
+        function addEdge(edgeId, from, to) {
+            const path = drawnPaths.get(edgeId);
+            if (!path || !nodeElements.has(from) || !nodeElements.has(to)) { return; }
+            const label = svg.querySelector('g.edgeLabels g.label[data-id="' + edgeId + '"]');
+            edgeElements.set(edgeId, { path: path, label: label ? label.closest("g.edgeLabel") : null });
+            edgeOrder.push(path);
+            edges.push({ id: edgeId, from: from, to: to });
+        }
+
+        function text(element) {
+            return element.textContent.trim().replace(/\s+/g, " ");
+        }
+
+        if (kind === "flowchart-v2" || kind === "flowchart") {
+            // Node elements are drawn with an id that ends in "flowchart-<id>-<n>".
+            drawnNodes.forEach(element => {
+                const match = /-flowchart-(.+)-\d+$/.exec(element.id);
+                if (match) { addNode(match[1], text(element), element); }
+            });
+            db.getEdges().forEach(edge => addEdge(edge.id, edge.start, edge.end));
+        } else if (kind === "classDiagram") {
+            // "classId-<name>-<n>", and each relation is drawn as "id_<from>_<to>_<n>", counting from 1.
+            drawnNodes.forEach(element => {
+                const match = /-classId-(.+)-\d+$/.exec(element.id);
+                if (match) { addNode(match[1], match[1], element); }
+            });
+            db.getRelations().forEach((relation, index) => {
+                addEdge("id_" + relation.id1 + "_" + relation.id2 + "_" + (index + 1), relation.id1, relation.id2);
+            });
+        } else if (kind === "er") {
+            // Entities are drawn as "entity-<name>-<n>", and each relationship as "id_<a>_<b>_<index>".
+            const nameOf = new Map();
+            db.getEntities().forEach((entity, name) => {
+                nameOf.set(entity.id, name);
+                const element = drawnNodes.find(candidate => candidate.id.endsWith("-" + entity.id));
+                if (element) { addNode(name, name, element); }
+            });
+            db.getRelationships().forEach((relationship, index) => {
+                addEdge("id_" + relationship.entityA + "_" + relationship.entityB + "_" + index,
+                        nameOf.get(relationship.entityA), nameOf.get(relationship.entityB));
+            });
+        } else {
+            return empty;
+        }
+        return { kind: kind, nodes: nodes, edges: edges };
+    }
+
+    // ---- Highlighting ----
+
+    function markerId(value) {
+        const match = /url\(#?["']?([^"')]+)["']?\)/.exec(value || "");
+        return match ? match[1] : null;
+    }
+
+    // Gives the arrowheads of a highlighted edge their own marker, in the highlight color.
+    function useMarkerVariant(svg, path, attribute, state) {
+        const original = path.getAttribute(attribute);
+        const id = markerId(original);
+        if (!id) { return; }
+        const variantId = id + "-hl-" + state;
+        if (!svg.querySelector('[id="' + variantId + '"]')) {
+            const marker = svg.querySelector('[id="' + id + '"]');
+            if (!marker) { return; }
+            const copy = marker.cloneNode(true);
+            copy.setAttribute("id", variantId);
+            copy.classList.add("hl-" + state);
+
+            // Shapes that are filled get the highlight color as their fill. Hollow ones stay hollow:
+            // inheritance and aggregation arrows in class diagrams, and the line-only crow's feet in entity diagrams.
+            const shapes = "path, polygon, circle, rect";
+            const hollowByKind = marker.classList.contains("extension") || marker.classList.contains("aggregation")
+                || id.indexOf("_er-") !== -1;   // entity diagrams: the "zero" circle is hollow
+            const originals = marker.querySelectorAll(shapes);
+            copy.querySelectorAll(shapes).forEach((shape, index) => {
+                const fill = getComputedStyle(originals[index]).fill;
+                const hollow = hollowByKind || fill === "none" || fill === "transparent" || /,\s*0\)$/.test(fill);
+                if (!hollow) { shape.setAttribute("data-hl-fill", ""); }
+            });
+            marker.parentNode.appendChild(copy);
+        }
+        path.setAttribute("data-orig-" + attribute, original);
+        path.setAttribute(attribute, "url(#" + variantId + ")");
+    }
+
+    function restoreMarkers(path) {
+        ["marker-start", "marker-end"].forEach(attribute => {
+            const key = "data-orig-" + attribute;
+            const original = path.getAttribute(key);
+            if (original) {
+                path.setAttribute(attribute, original);
+                path.removeAttribute(key);
+            }
+        });
+    }
+
+    function clearHighlight(svg) {
+        svg.classList.remove("hl-active");
+        nodeElements.forEach(element => element.classList.remove("hl-connected", "hl-focus"));
+        edgeElements.forEach(entry => {
+            [entry.path, entry.label].forEach(element => { if (element) { element.classList.remove("hl-out", "hl-in", "hl-dim"); } });
+            restoreMarkers(entry.path);
+        });
+        if (edgesReordered && edgeOrder.length > 0) {
+            const parent = edgeOrder[0].parentNode;
+            edgeOrder.forEach(path => parent.appendChild(path));
+            edgesReordered = false;
+        }
+    }
+
+    // state: null to clear, or { connected: [node ids], outgoing: [edge ids], incoming: [edge ids], focus: node id or null }
+    function setHighlight(state, animated) {
+        const svg = document.querySelector("#diagram svg");
+        if (!svg) { return; }
+        clearHighlight(svg);
+        svg.classList.toggle("hl-animate", !!animated);
+        if (!state) { return; }
+
+        svg.classList.add("hl-active");
+        const connected = new Set(state.connected);
+        const outgoing = new Set(state.outgoing);
+        const incoming = new Set(state.incoming);
+
+        nodeElements.forEach((element, id) => {
+            if (connected.has(id)) { element.classList.add("hl-connected"); }
+            if (id === state.focus) { element.classList.add("hl-focus"); }
+        });
+
+        edgeElements.forEach((entry, id) => {
+            let name = "dim";
+            if (outgoing.has(id)) { name = "out"; }
+            else if (incoming.has(id)) { name = "in"; }
+            [entry.path, entry.label].forEach(element => { if (element) { element.classList.add("hl-" + name); } });
+            if (name !== "dim") {
+                useMarkerVariant(svg, entry.path, "marker-start", name);
+                useMarkerVariant(svg, entry.path, "marker-end", name);
+            }
+        });
+
+        // Highlighted edges are drawn on top of the dimmed ones.
+        if (edgeOrder.length > 0) {
+            const parent = edgeOrder[0].parentNode;
+            edgeOrder.forEach(path => {
+                if (path.classList.contains("hl-out") || path.classList.contains("hl-in")) { parent.appendChild(path); edgesReordered = true; }
+            });
+        }
+    }
+
+    // The id of the node under a point (in page coordinates), or null.
+    function nodeAt(x, y) {
+        const element = document.elementFromPoint(x, y);
+        const node = element && element.closest ? element.closest("g.node") : null;
+        return node && nodeIds.has(node) ? nodeIds.get(node) : null;
+    }
+
+    // Where each node is on screen, for VoiceOver.
+    function nodeRects() {
+        const rects = [];
+        nodeElements.forEach((element, id) => {
+            const box = element.getBoundingClientRect();
+            rects.push({ id: id, x: box.x, y: box.y, width: box.width, height: box.height });
+        });
+        return JSON.stringify(rects);
+    }
 
     function configure(options) {
         mermaid.initialize({
@@ -124,7 +361,10 @@
             svg.style.width = width + "px";
             svg.style.height = height + "px";
             svg.style.maxWidth = "none";
-            return JSON.stringify({ ok: true, width: width, height: height });
+
+            // The canvas asks for the graph (for highlighting). Thumbnails don't.
+            const graph = options && options.graph ? await buildGraph(code, svg) : null;
+            return JSON.stringify({ ok: true, width: width, height: height, graph: graph });
         } catch (error) {
             return JSON.stringify({
                 ok: false,
@@ -172,6 +412,8 @@
     // (in the app, the background and grid are drawn by SwiftUI behind this transparent page).
     function setPalette(options) {
         document.documentElement.style.setProperty("--line-color", options.arrow);
+        document.documentElement.style.setProperty("--hl-out", options.highlightOut);
+        document.documentElement.style.setProperty("--hl-in", options.highlightIn);
         document.body.style.backgroundColor = options.background || "transparent";
         if (options.gridDot) {
             document.body.style.backgroundImage = "radial-gradient(circle, " + options.gridDot + " 1.5px, transparent 1.6px)";
@@ -192,6 +434,9 @@
     window.sereia = {
         setPalette: setPalette,
         setView: setView,
+        setHighlight: setHighlight,
+        nodeAt: nodeAt,
+        nodeRects: nodeRects,
         render: render,
         supportedDiagramTypes: supportedDiagramTypes,
         version: version,

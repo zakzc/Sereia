@@ -3,7 +3,7 @@ import SwiftUI
 /// The canvas: a background and dotted grid, with the diagram (drawn by the web page) on top, a layer that
 /// handles mouse and trackpad, and floating controls.
 struct CanvasView: View {
-    let model: CanvasViewModel
+    @Bindable var model: CanvasViewModel
     @Binding var background: CanvasBackground
     @Binding var showsGrid: Bool
     /// `false` in presentation mode, which hides all controls.
@@ -33,10 +33,13 @@ struct CanvasView: View {
     private var controls: some View {
         GlassEffectContainer(spacing: 24) {
             VStack {
-                BackgroundPicker(background: $background, showsGrid: $showsGrid)
+                BackgroundPicker(background: $background,
+                                 showsGrid: $showsGrid,
+                                 highlightMode: $model.highlightMode,
+                                 showsHighlightMode: model.graph.canHighlight)
                 Spacer()
                 HStack(alignment: .bottom) {
-                    StatusPill(status: model.status)
+                    StatusPill(status: model.status, highlight: model.highlightStatus)
                     Spacer()
                     ZoomControls(model: model)
                 }

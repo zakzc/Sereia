@@ -2,8 +2,8 @@ import WebKit
 
 /// The outcome of rendering a diagram.
 enum MermaidRenderResult: Equatable {
-    /// `size` is the diagram's natural size in points.
-    case success(size: CGSize)
+    /// `size` is the diagram's natural size in points. `graph` is empty unless the graph was asked for.
+    case success(size: CGSize, graph: DiagramGraph)
     case failure(message: String, line: Int?)
 }
 
@@ -43,6 +43,7 @@ final class MermaidRenderer: NSObject {
         let line: Int?
         let width: Double?
         let height: Double?
+        let graph: DiagramGraph?
     }
 
     /// - Parameter transparent: `true` for the canvas, where SwiftUI draws the background and grid behind the page.
@@ -122,8 +123,54 @@ final class MermaidRenderer: NSObject {
         let background = paletteIsSolid ? "\"\(palette.backgroundCSS)\"" : "null"
         let gridDot = paletteIsSolid && paletteShowsGrid ? "\"\(palette.gridDotCSS)\"" : "null"
         webView.evaluateJavaScript("""
-            window.sereia.setPalette({ arrow: "\(palette.arrowCSS)", background: \(background), gridDot: \(gridDot) })
+            window.sereia.setPalette({
+                arrow: "\(palette.arrowCSS)",
+                highlightOut: "\(palette.highlightOutCSS)",
+                highlightIn: "\(palette.highlightInCSS)",
+                background: \(background),
+                gridDot: \(gridDot)
+            })
             """, completionHandler: nil)
+    }
+
+    // MARK: Highlighting
+
+    /// Draws a highlight, or clears it with `nil`. `focus` is the node that has keyboard focus.
+    func setHighlight(_ result: HighlightResult?, focus: String? = nil, animated: Bool = false) {
+        guard isLoaded else { return }
+        guard let result else {
+            webView.evaluateJavaScript("window.sereia.setHighlight(null, \(animated))", completionHandler: nil)
+            return
+        }
+        let state: [String: Any] = [
+            "connected": Array(result.connected),
+            "outgoing": Array(result.outgoing),
+            "incoming": Array(result.incoming),
+            "focus": focus.map { $0 as Any } ?? NSNull(),
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: state),
+              let json = String(data: data, encoding: .utf8)
+        else { return }
+        webView.evaluateJavaScript("window.sereia.setHighlight(\(json), \(animated))", completionHandler: nil)
+    }
+
+    /// Where each node is in the web view right now (top-left origin), for VoiceOver.
+    func nodeFrames() async -> [String: CGRect] {
+        struct Entry: Decodable { let id: String; let x, y, width, height: Double }
+        guard isLoaded,
+              let json = try? await callJSON("return window.sereia.nodeRects()"),
+              let entries = try? JSONDecoder().decode([Entry].self, from: Data(json.utf8))
+        else { return [:] }
+        return Dictionary(uniqueKeysWithValues: entries.map { ($0.id, CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height)) })
+    }
+
+    /// The node under a point in the web view, or `nil`. The point uses the top-left origin of the page.
+    func node(at point: CGPoint) async -> String? {
+        guard isLoaded else { return nil }
+        let result = try? await webView.callAsyncJavaScript("return window.sereia.nodeAt(x, y)",
+                                                            arguments: ["x": point.x, "y": point.y],
+                                                            contentWorld: .page)
+        return result as? String
     }
 
     private func applyView(animated: Bool) {
@@ -136,14 +183,16 @@ final class MermaidRenderer: NSObject {
     // MARK: Rendering
 
     /// Renders `code` into the web view. Syntax errors come back as `.failure`, not as thrown errors.
-    func render(_ code: String, theme: String = "default") async -> MermaidRenderResult {
+    /// - Parameter includeGraph: ask the page for the diagram's nodes and edges, for highlighting.
+    func render(_ code: String, theme: String = "default", includeGraph: Bool = false) async -> MermaidRenderResult {
         do {
             try await prepare()
-            let json = try await callJSON("return await window.sereia.render(code, { theme: theme })",
-                                          arguments: ["code": code, "theme": theme])
+            let json = try await callJSON("return await window.sereia.render(code, { theme: theme, graph: includeGraph })",
+                                          arguments: ["code": code, "theme": theme, "includeGraph": includeGraph])
             let response = try JSONDecoder().decode(RenderResponse.self, from: Data(json.utf8))
             guard response.ok else { return .failure(message: response.message ?? "Unknown error", line: response.line) }
-            return .success(size: CGSize(width: response.width ?? 0, height: response.height ?? 0))
+            return .success(size: CGSize(width: response.width ?? 0, height: response.height ?? 0),
+                            graph: response.graph ?? .empty)
         } catch {
             return .failure(message: error.localizedDescription, line: nil)
         }

@@ -44,8 +44,10 @@ struct DiagramDetailView: View {
         .toolbarVisibility(isPresenting ? .hidden : .automatic, for: .windowToolbar)
         .overlay {
             if isPresenting {
-                // Esc leaves presentation mode.
-                Button("Exit Presentation") { setPresenting(false) }
+                // Esc clears a pinned node first. If there is nothing to clear, it leaves presentation mode.
+                Button("Exit Presentation") {
+                    if !model.escape() { setPresenting(false) }
+                }
                     .keyboardShortcut(.escape, modifiers: [])
                     .opacity(0)
                     .accessibilityHidden(true)

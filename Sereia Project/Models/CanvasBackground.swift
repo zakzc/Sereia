@@ -44,6 +44,27 @@ enum CanvasBackground: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Highlight color, as 0xRRGGBB, for the lines that go out of the selected node (blue).
+    /// Each background has its own pair, chosen so the lines stand out from the normal arrows.
+    var highlightOutHex: UInt32 {
+        switch self {
+        case .dark: 0x5AA9FF
+        case .light: 0x1A5FB4
+        case .solarized: 0x4FA3FF
+        case .sepia: 0x0B3F8A
+        }
+    }
+
+    /// Highlight color, as 0xRRGGBB, for the lines that come into the selected node (orange).
+    var highlightInHex: UInt32 {
+        switch self {
+        case .dark: 0xFF8A4C
+        case .light: 0xC2410C
+        case .solarized: 0xFF7A3D
+        case .sepia: 0x8A3A00   // the hardest one: Sepia's normal arrows are red, so check this on screen
+        }
+    }
+
     /// Dark backgrounds need light toolbar text, and the other way around.
     var isDark: Bool { self == .dark || self == .solarized }
 
@@ -58,6 +79,8 @@ enum CanvasBackground: String, CaseIterable, Identifiable {
 
     var backgroundCSS: String { Self.css(backgroundHex) }
     var arrowCSS: String { Self.css(arrowHex) }
+    var highlightOutCSS: String { Self.css(highlightOutHex) }
+    var highlightInCSS: String { Self.css(highlightInHex) }
 
     var gridDotCSS: String {
         let red = (arrowHex >> 16) & 0xFF, green = (arrowHex >> 8) & 0xFF, blue = arrowHex & 0xFF
@@ -71,8 +94,11 @@ enum CanvasBackground: String, CaseIterable, Identifiable {
     // MARK: Contrast
 
     /// WCAG contrast ratio between the arrows and the background. Arrows must stay at 3 : 1 or better.
-    var contrastRatio: Double {
-        let first = Self.luminance(backgroundHex), second = Self.luminance(arrowHex)
+    var contrastRatio: Double { contrast(with: arrowHex) }
+
+    /// WCAG contrast ratio between any color (0xRRGGBB) and this background.
+    func contrast(with hex: UInt32) -> Double {
+        let first = Self.luminance(backgroundHex), second = Self.luminance(hex)
         return (max(first, second) + 0.05) / (min(first, second) + 0.05)
     }
 

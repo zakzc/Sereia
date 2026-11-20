@@ -7,6 +7,13 @@ enum RenderStatus: Equatable {
     case failed(message: String, line: Int?)
 }
 
+/// What the status pill says about the highlight.
+enum HighlightStatus: Equatable {
+    /// Nothing is selected: "Hover or click a node to explore".
+    case hint
+    case selection(text: String, isPinned: Bool)
+}
+
 /// The state of one canvas: what is drawn, how it is zoomed and panned, and the render status.
 @MainActor
 @Observable
@@ -32,6 +39,28 @@ final class CanvasViewModel {
     /// `true` once the user has zoomed or panned. Only then is the view saved with the diagram.
     private(set) var userChangedView = false
     private(set) var hasRendered = false
+
+    // MARK: Highlighting state
+
+    /// The nodes and edges of the drawn diagram (empty for diagram types that can't be highlighted).
+    private(set) var graph = DiagramGraph.empty
+    /// Hovered and pinned node. Not saved: it lives only as long as the diagram is open.
+    private(set) var selection = HighlightSelection()
+    var highlightMode = HighlightMode.direct {
+        didSet { applyHighlight() }
+    }
+
+    /// `true` while the user drags the canvas, so a pan never changes the highlight.
+    var isDragging = false
+
+    /// Where each node is on screen, for VoiceOver. Refreshed shortly after a redraw or a zoom or pan, not on every frame.
+    private(set) var nodeFrames: [String: CGRect] = [:]
+    @ObservationIgnored private var frameRefreshTask: Task<Void, Never>?
+
+    @ObservationIgnored private var nodeUnderPointer: String?
+    @ObservationIgnored private var pointerIsInside = false
+    @ObservationIgnored private var pendingPoint: CGPoint?
+    @ObservationIgnored private var isResolvingHover = false
 
     @ObservationIgnored lazy var renderer = MermaidRenderer()
     @ObservationIgnored private var savedView: CanvasTransform?
@@ -63,13 +92,20 @@ final class CanvasViewModel {
     }
 
     func render(_ code: String) async {
-        let result = await renderer.render(code)
+        let result = await renderer.render(code, includeGraph: true)
         hasRendered = true
         switch result {
-        case .success(let size):
+        case .success(size: let size, graph: let newGraph):
             status = .rendered
             contentSize = size
+            graph = newGraph
+            // The page was redrawn, so nodes that are gone can't stay selected, and the highlight is drawn again.
+            var updated = selection
+            updated.keepOnlyNodes(in: newGraph)
+            selection = updated
+            applyHighlight()
             applyInitialViewIfNeeded()
+            refreshNodeFramesSoon()
         case .failure(let message, let line):
             status = .failed(message: message, line: line)
         }
@@ -95,6 +131,128 @@ final class CanvasViewModel {
         } else {
             applyInitialViewIfNeeded()
         }
+    }
+
+    // MARK: Highlighting
+
+    /// `true` while the pointer is over a node.
+    var isPointerOverNode: Bool { nodeUnderPointer != nil }
+
+    /// What the status pill says about the highlight, or `nil` if this diagram can't be highlighted.
+    var highlightStatus: HighlightStatus? {
+        guard graph.canHighlight else { return nil }
+        guard let selected = selection.selected,
+              let result = selection.result(in: graph, mode: highlightMode)
+        else { return .hint }
+        return .selection(text: result.statusText(label: graph.label(of: selected)),
+                          isPinned: selection.pinned == selected)
+    }
+
+    /// The pointer moved over the canvas. The page says which node, if any, is under it. Only one question is
+    /// asked at a time, and only the latest position is kept, so fast mouse moves never queue up.
+    func pointerMoved(to point: CGPoint) {
+        pointerIsInside = true
+        guard graph.canHighlight, !isDragging else { return }
+        pendingPoint = point
+        guard !isResolvingHover else { return }
+        Task { await resolveHover() }
+    }
+
+    func pointerExited() {
+        pointerIsInside = false
+        pendingPoint = nil
+        nodeUnderPointer = nil
+        guard !isDragging else { return }
+        var updated = selection
+        updated.pointerLeft()
+        setSelection(updated)
+    }
+
+    private func resolveHover() async {
+        isResolvingHover = true
+        while let point = pendingPoint {
+            pendingPoint = nil
+            let id = await renderer.node(at: point)
+            // The pointer may have left, or a drag may have started, while the page was working.
+            guard pointerIsInside, !isDragging else { break }
+            nodeUnderPointer = id
+            var updated = selection
+            if let id {
+                updated.pointerEntered(id)
+            } else {
+                updated.pointerLeft()
+            }
+            setSelection(updated)
+        }
+        isResolvingHover = false
+    }
+
+    /// A click (a press and release that did not move) at `point`. On a node it pins or unpins it; on empty space it
+    /// clears the pin. The page is asked again, instead of trusting the last hover, so a click right after a fast
+    /// mouse move can't pin the wrong node.
+    func click(at point: CGPoint) {
+        guard graph.canHighlight else { return }
+        Task {
+            let id = await renderer.node(at: point)
+            nodeUnderPointer = id
+            var updated = selection
+            updated.click(on: id)
+            setSelection(updated)
+        }
+    }
+
+    /// Tab and Shift-Tab move keyboard focus from node to node. Returns `false` if there is nothing to focus.
+    func focusNextNode(backwards: Bool) -> Bool {
+        guard let next = graph.node(after: selection.selected, backwards: backwards) else { return false }
+        var updated = selection
+        updated.focus(next)
+        setSelection(updated)
+        return true
+    }
+
+    /// VoiceOver activates a node: pin or unpin it.
+    func pinNode(_ id: String) {
+        var updated = selection
+        updated.click(on: id)
+        setSelection(updated)
+    }
+
+    /// VoiceOver moves to a node: highlight it, as Tab does.
+    func focusNode(_ id: String) {
+        var updated = selection
+        updated.focus(id)
+        setSelection(updated)
+    }
+
+    /// Enter or Space pins or unpins the focused node.
+    func togglePinOfFocusedNode() {
+        var updated = selection
+        updated.togglePin()
+        setSelection(updated)
+    }
+
+    /// Esc clears the pin, or the keyboard focus. Returns `true` if it did something.
+    func escape() -> Bool {
+        var updated = selection
+        var didSomething = updated.clearPin()
+        if updated.hoveredByKeyboard {
+            updated.pointerLeft()
+            didSomething = true
+        }
+        setSelection(updated)
+        return didSomething
+    }
+
+    private func setSelection(_ newSelection: HighlightSelection) {
+        guard newSelection != selection else { return }
+        selection = newSelection
+        applyHighlight()
+    }
+
+    private func applyHighlight() {
+        let result = selection.result(in: graph, mode: highlightMode)
+        let focus = selection.hoveredByKeyboard ? selection.hovered : nil
+        renderer.setHighlight(result, focus: focus, animated: animatesChanges)
     }
 
     // MARK: Zoom and pan
@@ -134,5 +292,17 @@ final class CanvasViewModel {
     private func set(_ newTransform: CanvasTransform, animated: Bool) {
         transform = newTransform
         renderer.setView(newTransform, animated: animated && animatesChanges)
+        refreshNodeFramesSoon()
+    }
+
+    /// Asks the page where the nodes are, 250 ms after the last change (a zoom animation takes 200 ms).
+    private func refreshNodeFramesSoon() {
+        guard graph.canHighlight else { return }
+        frameRefreshTask?.cancel()
+        frameRefreshTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled, let self else { return }
+            nodeFrames = await renderer.nodeFrames()
+        }
     }
 }

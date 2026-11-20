@@ -33,7 +33,7 @@ final class ThumbnailService {
         defer { window.orderOut(nil) }
 
         renderer.setPalette(background, solidBackground: true, showsGrid: showsGrid)
-        guard case .success(let size) = await renderer.render(code), size.width > 0, size.height > 0 else {
+        guard case .success(size: let size, graph: _) = await renderer.render(code), size.width > 0, size.height > 0 else {
             return nil
         }
         renderer.setView(.fit(content: size, in: Self.pageSize, padding: 32), animated: false)

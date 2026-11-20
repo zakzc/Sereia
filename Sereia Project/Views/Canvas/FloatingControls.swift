@@ -30,6 +30,9 @@ extension View {
 struct BackgroundPicker: View {
     @Binding var background: CanvasBackground
     @Binding var showsGrid: Bool
+    @Binding var highlightMode: HighlightMode
+    /// `true` for diagrams that can be highlighted (the Direct | Chain control is only useful for those).
+    let showsHighlightMode: Bool
 
     var body: some View {
         HStack(spacing: 4) {
@@ -45,6 +48,19 @@ struct BackgroundPicker: View {
                 .toggleStyle(.button)
                 .labelStyle(.iconOnly)
                 .help(showsGrid ? "Hide Grid" : "Show Grid")
+
+            if showsHighlightMode {
+                Divider().frame(height: 22).padding(.horizontal, 4)
+
+                Picker("Highlight", selection: $highlightMode) {
+                    ForEach(HighlightMode.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 120)
+                .help("Direct: only the connections of a node. Chain: everything it reaches and everything that reaches it.")
+                .accessibilityLabel("Highlight mode")
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -133,9 +149,32 @@ struct ZoomControls: View {
 
 // MARK: - Status
 
-/// "Rendered", or "Error on line 4". Hover for the full message.
+/// The status pill. It shows, in this order:
+/// 1. an error ("Error on line 4"), whatever else is going on;
+/// 2. the highlight text while a node is selected ("Start: 2 outgoing (blue), 1 incoming (orange)"),
+///    or the hint "Hover or click a node to explore" when nothing is;
+/// 3. otherwise the render status ("Rendered").
+/// Hover for the full text.
 struct StatusPill: View {
     let status: RenderStatus
+    /// `nil` for diagrams that can't be highlighted.
+    let highlight: HighlightStatus?
+
+    /// What the pill shows right now.
+    private enum Content {
+        case render(RenderStatus)
+        case hint
+        case selection(text: String, isPinned: Bool)
+    }
+
+    private var content: Content {
+        if case .failed = status { return .render(status) }
+        switch highlight {
+        case .hint: return .hint
+        case .selection(let text, let isPinned): return .selection(text: text, isPinned: isPinned)
+        case nil: return .render(status)
+        }
+    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -153,26 +192,40 @@ struct StatusPill: View {
     }
 
     private var symbol: String {
-        switch status {
-        case .rendering: "ellipsis.circle"
-        case .rendered: "checkmark.circle.fill"
-        case .failed: "exclamationmark.triangle.fill"
+        switch content {
+        case .hint: return "cursorarrow.motionlines"
+        case .selection(_, let isPinned): return isPinned ? "pin.fill" : "eye"
+        case .render(let status):
+            switch status {
+            case .rendering: return "ellipsis.circle"
+            case .rendered: return "checkmark.circle.fill"
+            case .failed: return "exclamationmark.triangle.fill"
+            }
         }
     }
 
     private var tint: Color {
-        switch status {
-        case .rendering: .secondary
-        case .rendered: .green
-        case .failed: .orange
+        switch content {
+        case .hint, .selection: return .secondary
+        case .render(let status):
+            switch status {
+            case .rendering: return .secondary
+            case .rendered: return .green
+            case .failed: return .orange
+            }
         }
     }
 
     private var text: String {
-        switch status {
-        case .rendering: "Rendering…"
-        case .rendered: "Rendered"
-        case .failed(_, let line): line.map { "Error on line \($0)" } ?? "Error"
+        switch content {
+        case .hint: return HighlightSelection.idleHint
+        case .selection(let text, _): return text
+        case .render(let status):
+            switch status {
+            case .rendering: return "Rendering…"
+            case .rendered: return "Rendered"
+            case .failed(_, let line): return line.map { "Error on line \($0)" } ?? "Error"
+            }
         }
     }
 

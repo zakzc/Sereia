@@ -78,56 +78,58 @@ Built in this milestone. Arrows were already drawn at 2.5 px (4 px for `==>`) be
 Also changed in M3: thumbnails are now made by an off-screen web view (`ThumbnailService`), so they always show the whole diagram on its background and don't change your zoom.
 
 ## M3.5: Interactive highlighting
-Spec section 3.5, built from the "Interactive repo dependency graph" spec (20 Nov 2026). It sits between M3 and M4 so later milestones keep their numbers. Build in this order, and check each step by eye before the next.
+Spec section 3.5, built from the "Interactive repo dependency graph" spec (20 Nov 2026). It sits between M3 and M4 so later milestones keep their numbers.
 
 Decided: Direct and Chain both ship (Direct is the default); Flowchart, Class, and Entity Relationship first, State later; each background gets its own blue and orange pair; status wording "N outgoing, M incoming"; Esc clears a pin first in presentation mode; the highlight logic keeps its tests.
 
-1. **Read the graph**
-- [ ] `diagramGraph()` in `render.html`: after each render, list the nodes (`id`, label) and the edges (`id`, `from`, `to`) of the diagram
-- [ ] Take edge ends from Mermaid's parsed data where it exists; use the element ids only as a fallback (ids can contain underscores)
-- [ ] Check by eye on Flowchart, Class, and Entity Relationship: the node count and edge count match the code, and a node you know has three edges shows three
-- [ ] Empty or unsupported diagram: no highlighting, no hint, no error
+Built and checked with real hit-testing, real events sent to the real classes, and rendered images. Not yet checked by clicking in the running app (see the last item).
 
-2. **Pointer events reach the page**
-- [ ] Rework the M3 interaction layer: it keeps scroll and pinch, and lets plain mouse events through to the page
-- [ ] The page reports hover (enter and leave a node), click, drag deltas, and double-click to Swift
-- [ ] Panning, ⌘-scroll, pinch, double-click to fit, and the hand cursor still work exactly as in M3
-- [ ] A click is a press and release under about 4 points; anything longer is a pan and never changes the highlight
+1. **Read the graph**
+- [x] `diagramGraph` in `render.html`: after each render, the page lists the nodes (`id`, label) and the edges (`id`, `from`, `to`)
+- [x] Edge ends come from Mermaid's own parsed data (`getDiagramFromText`); the ids on the drawn elements only find the element for each node and edge. This handled ids with underscores and hyphens, a self-loop, and nodes inside a subgraph
+- [x] Checked on Flowchart, Class, and Entity Relationship: node and edge counts match the code (for example 8 nodes and 9 edges in the test flowchart). State, Pie, and Sequence correctly return no graph
+- [x] Empty or unsupported diagram: no highlighting, no hint, no error
+
+2. **Pointer events reach the highlight**
+- [x] Decision: the M3 interaction layer stays in front and asks the page which node is under the pointer (the first plan, passing mouse events to the page, would have moved panning into the page)
+- [x] One question at a time, latest position only; a click asks again at the click point, so a fast move and click can't pin the wrong node
+- [x] A click is a press and release under 4 points; a longer movement is a pan and never changes the highlight; hover is ignored while dragging
+- [x] Panning, ⌘-scroll, pinch, double-click to fit (on empty space only), and the hand cursor work as in M3 (events sent to the layer: drag pans by the exact distance, a 3-point wobble is still a click)
 
 3. **Pure logic in Swift** (`DiagramGraph`, `HighlightSelection`)
-- [ ] `outgoing` and `incoming` lookups, computed from the edges and never stored
-- [ ] `selected` is `hovered` if set, otherwise `pinned`
-- [ ] Connected set: Direct, and Chain with `reach`; cycles and self-loops are safe
-- [ ] Node and edge styles: opacity 1, 0.25, 0.08; blue for outgoing, orange for incoming
-- [ ] Status text: `<label>: N outgoing (blue), M incoming (orange)`, and the idle hint
-- [ ] Unit tests for all of the above
+- [x] `selected` is `hovered` if set, otherwise `pinned`; nothing derived is stored
+- [x] Connected set: Direct, and Chain with `reach`; cycles and self-loops are safe
+- [x] Edge sets (blue outgoing, orange incoming) and the status text `<label>: N outgoing (blue), M incoming (orange)`; the idle hint
+- [x] Unit tests in `HighlightTests.swift` (27 checks also run directly: all passed)
 
 4. **Hover highlight**
-- [ ] Dim the unconnected nodes (25%) and edges (8%); draw highlighted edges last
-- [ ] Highlighted lines are 1.6 times thicker; blue outgoing, orange incoming
-- [ ] Three arrowhead sets: normal, blue, orange
-- [ ] Status pill shows the highlight text, and the idle hint when nothing is selected
-- [ ] Mouse leave resets; Reduce Motion means no fade, otherwise about 120 ms
+- [x] Unconnected nodes dim to 25% and edges to 8%; highlighted edges are drawn last
+- [x] Highlighted lines are 1.6 times thicker; blue outgoing, orange incoming
+- [x] Three arrowhead sets (normal, blue, orange) by copying each marker; hollow markers stay hollow (class inheritance and aggregation, entity "zero" circle), filled ones take the highlight color
+- [x] Status pill shows the highlight text, and the idle hint when nothing is selected; errors still win
+- [x] Mouse leave resets; Reduce Motion means no fade, otherwise 120 ms
 
 5. **Click to pin**
-- [ ] Click a node to pin and click again to unpin; click empty space to clear
-- [ ] Hover previews on top of a pin; pin symbol on the status pill
-- [ ] Esc clears a pin; in presentation mode the first Esc clears and the second leaves
-- [ ] Keyboard: Tab between nodes, Enter or Space to pin
-- [ ] VoiceOver reads each node as, for example, "Start, 2 outgoing, 1 incoming"
+- [x] Click a node to pin and click again to unpin; click empty space to clear
+- [x] Hover previews on top of a pin; pin symbol on the status pill
+- [x] Esc clears a pin; in presentation mode the first Esc clears and the second leaves
+- [x] Keyboard: Tab and Shift-Tab between nodes (with a focus ring), Return or Space to pin
+- [x] VoiceOver: one element per node, read as for example "Start, 1 outgoing, 0 incoming"; focus highlights, press pins. (Checked by reading the elements; not heard with VoiceOver itself)
 
 6. **Chain mode**
-- [ ] `Direct | Chain` control after a divider in the canvas buttons, shown only for diagrams that can be highlighted
-- [ ] Chain highlights everything reached and everything reaching, with the blue and orange edge rules from spec section 3.5
+- [x] `Direct | Chain` control after a divider in the canvas buttons, shown only for diagrams that can be highlighted
+- [x] Chain highlights everything reached and everything reaching, with the blue and orange edge rules from spec section 3.5
 
 7. **Colors and checks**
-- [ ] Highlight colors per background, in the `CanvasBackground` table: Dark `#5AA9FF` / `#FF8A4C`, Light `#1A5FB4` / `#C2410C`, Solarized `#4FA3FF` / `#FF7A3D`, Sepia `#0B3F8A` / `#8A3A00` (blue / orange; measured 4.6 to 7.1 : 1). The single pair `#378ADD` / `#D85A30` fails on Sepia and is not used
-- [ ] Unit test: every highlight color keeps at least 3 : 1 against its background
-- [ ] Look at Sepia's dark orange first, since its normal arrows are red
-- [ ] Look at all four backgrounds on each supported type; adjust the 8% edge dimming if it looks wrong
-- [ ] Thumbnails, exports, and copied images never include a highlight
-- [ ] A highlight change updates in under 50 ms on a 200-node diagram, and panning stays smooth
-- [ ] Look through the highlight in the running app (hover, click, drag, keyboard)
+- [x] Highlight colors per background, in the `CanvasBackground` table: Dark `#5AA9FF` / `#FF8A4C`, Light `#1A5FB4` / `#C2410C`, Solarized `#4FA3FF` / `#FF7A3D`, Sepia `#0B3F8A` / `#8A3A00` (blue / orange; measured 4.6 to 7.1 : 1)
+- [x] Unit test: every highlight color keeps at least 3 : 1 against its background
+- [x] Looked at images on all four backgrounds, in Direct and Chain, on Flowchart, Class, and Entity Relationship. Sepia's dark orange (it reads as brown) is distinct from the red arrows in the image, but it is still the one to check first on your screen
+- [x] Thumbnails, exports, and copied images never include a highlight (the thumbnail renderer never gets one)
+- [x] Timing on 200 nodes and 392 edges: a highlight change takes 6 to 14 ms (limit 50 ms), finding a node under the pointer under 1 ms. Reading the graph adds no measurable time
+- [ ] Look through the highlight in the running app: hover, click, drag, Tab, Esc, Direct | Chain, the status pill, and presentation mode (I could not click through the app myself)
+- [ ] Is 8% edge dimming right for 2.5 px lines? (Look on screen)
+
+Found while measuring: Mermaid itself takes about 0.8 to 1 s to draw 200 nodes with 392 edges, over the 500 ms target in the spec. That is Mermaid's layout time and is not caused by highlighting. A typical diagram is far faster.
 
 ## M4: Editor and extended Mermaid
 - [ ] Code panel (inspector) with Code and Config tabs, resizable and hideable (M3 has a temporary panel that can be shown or hidden)
