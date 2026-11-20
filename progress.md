@@ -2,6 +2,23 @@
 
 Legend: `[ ]` to do, `[x]` done. See `spec.md` (v5) for details.
 
+## Where we left off (end of session, 20 Nov 2026)
+**Status.** M1, M2, M3, and M3.5 are built, checked, and pushed (last code commit `6c71fb4` on `main`, https://github.com/zakzc/Sereia, private). M4 (editor and extended Mermaid) is next and has not been started.
+
+**To do in Xcode first** (my tools can't do these; each is a few clicks):
+1. **App icon:** target `Sereia Project` > Build Settings > search `App Icon` > set **Asset Catalog App Icon Set Name** to `AppIcon`. The icon set is already in `Assets.xcassets` (source: `Design/AppIcon.svg`). Until this is set, the Dock icon is gray. Then rebuild and see how macOS 26 draws the transparent background (it may add its own plate); if it does, try an Icon Composer version with the background fill off.
+2. **Make the tests runnable:** `SereiaTests` > General > Host Application > `Sereia` (it has no host, so linking fails), and add `SereiaTests` and `SereiaUITests` to the scheme (Product > Scheme > Edit Scheme > Test). Then run them: `SereiaTests.swift` (library), `CanvasTests.swift`, `HighlightTests.swift`. They were written and the same checks passed when run directly, but they have never run through the test target. If linking still fails, the app's `ENABLE_DEBUG_DYLIB` is the next suspect.
+3. **Rename** the target and scheme from `Sereia Project` to `Sereia` (cosmetic).
+4. **Untick Target Membership** for `spec.md`, `progress.md`, and `mermaid.png` (they are being copied into the app bundle). Delete `mermaid.png` (the 128 px original) if you don't need it.
+
+**Look through the running app once** (I could not click through it myself): the gallery (new, open, edit, rename, duplicate, favorite, delete, restore, search, sort, list view, thumbnails); the canvas (background buttons, grid button, zoom controls, pinch, ⌘-scroll, drag, double-click, window resize, presentation mode with ⇧⌘F, reopening a diagram at its saved view); the highlight (hover, click, drag, Tab, Return, Esc, `Direct | Chain`, status pill). Also check whether the visual leak on another monitor still happens (I hardened the hidden thumbnail window and shrank the default window; I could not reproduce it).
+
+**Then M4.** In order: code panel (inspector) with Code and Config tabs; code editor with line numbers, undo/redo, find/replace; debounced live preview and inline errors with a line number; click the status pill to jump to the error line; frontmatter and `%%{init}%%`; themes and a theme variable editor; looks (classic, handDrawn); ELK layout; KaTeX, markdown strings, icon packs; templates for every diagram type; render regression test. Highlighting for State diagrams comes after (it needs Mermaid's parsed data).
+
+**Open questions** (also at the bottom of this file): Solarized Dark (assumed) or Light; should node fills and text follow the canvas palette (text on Dark and Solarized may be hard to read); adjust the proposed hex values after seeing them; is the 8% edge dimming right for 2.5 px lines; do the highlight colors read clearly on screen (Sepia's dark orange first).
+
+**Known limits.** Mermaid takes about 0.8 to 1 s to draw 200 nodes (spec target is 500 ms); that is Mermaid's own layout time. The code panel is a temporary plain text editor until M4.
+
 ## M0: Project setup
 - [x] Write `spec.md`
 - [x] Write `progress.md`
