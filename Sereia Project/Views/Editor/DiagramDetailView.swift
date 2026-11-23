@@ -1,14 +1,14 @@
 import SwiftUI
 import AppKit
 
-/// A diagram open on the canvas, with a temporary code panel on the left.
-/// The real code panel (M4) replaces the temporary one.
+/// A diagram open on the canvas, with the code panel beside it.
 struct DiagramDetailView: View {
     @Bindable var diagram: MermaidDiagram
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model = CanvasViewModel()
     @State private var showCode = true
+    @State private var jump: LineJump?
     @State private var isPresenting = false
 
     /// Everything that changes how the gallery thumbnail looks.
@@ -19,15 +19,17 @@ struct DiagramDetailView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        // The panel is on the left, resizable by dragging the divider, and hidden in presentation mode.
+        HSplitView {
             if showCode && !isPresenting {
-                codePanel
-                Divider()
+                CodePanel(code: $diagram.code, status: model.status, jump: jump)
+                    .frame(minWidth: 240, idealWidth: 360, maxWidth: 700)
             }
             CanvasView(model: model,
                        background: $diagram.canvasBackground,
                        showsGrid: $diagram.showsGrid,
-                       showsControls: !isPresenting)
+                       showsControls: !isPresenting,
+                       onJumpToError: jumpToLine)
         }
         .navigationTitle($diagram.title)
         .toolbar {
@@ -86,18 +88,13 @@ struct DiagramDetailView: View {
         }
     }
 
-    // MARK: Code panel
-
-    private var codePanel: some View {
-        TextEditor(text: $diagram.code)
-            .font(.system(.body, design: .monospaced))
-            .scrollContentBackground(.hidden)
-            .padding(8)
-            .frame(minWidth: 240, idealWidth: 340, maxWidth: 420)
-            .background(.background)
-    }
-
     // MARK: Actions
+
+    /// Opens the code panel and puts the cursor on the line with the error.
+    private func jumpToLine(_ line: Int) {
+        showCode = true
+        jump = LineJump(line: line)
+    }
 
     private var canvasActions: CanvasActions {
         CanvasActions(

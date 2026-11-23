@@ -8,6 +8,8 @@ struct CanvasView: View {
     @Binding var showsGrid: Bool
     /// `false` in presentation mode, which hides all controls.
     let showsControls: Bool
+    /// Called with the line when the user clicks the error in the status pill.
+    var onJumpToError: ((Int) -> Void)?
 
     var body: some View {
         ZStack {
@@ -39,7 +41,7 @@ struct CanvasView: View {
                                  showsHighlightMode: model.graph.canHighlight)
                 Spacer()
                 HStack(alignment: .bottom) {
-                    StatusPill(status: model.status, highlight: model.highlightStatus)
+                    StatusPill(status: model.status, highlight: model.highlightStatus, onJumpToError: onJumpToError)
                     Spacer()
                     ZoomControls(model: model)
                 }

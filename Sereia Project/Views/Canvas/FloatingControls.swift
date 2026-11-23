@@ -159,6 +159,8 @@ struct StatusPill: View {
     let status: RenderStatus
     /// `nil` for diagrams that can't be highlighted.
     let highlight: HighlightStatus?
+    /// Clicking an error that has a line calls this with the line.
+    var onJumpToError: ((Int) -> Void)?
 
     /// What the pill shows right now.
     private enum Content {
@@ -189,6 +191,16 @@ struct StatusPill: View {
         .floatingGlass()
         .help(details)
         .accessibilityElement(children: .combine)
+        .onTapGesture {
+            if let errorLine { onJumpToError?(errorLine) }
+        }
+        .accessibilityAddTraits(errorLine == nil ? [] : .isButton)
+    }
+
+    /// The line of the error, if the pill shows one that can be jumped to.
+    private var errorLine: Int? {
+        guard case .failed(_, let line) = status, onJumpToError != nil else { return nil }
+        return line
     }
 
     private var symbol: String {

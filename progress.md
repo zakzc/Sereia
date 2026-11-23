@@ -84,7 +84,7 @@ Built in this milestone. Arrows were already drawn at 2.5 px (4 px for `==>`) be
 - [x] Double-click (or two-finger double-tap) to fit
 - [x] Save zoom and pan per diagram (saved 600 ms after the last change, and only once the user has changed the view; a diagram never moved opens fitted)
 - [x] Floating status pill (render status, error line)
-- [ ] Status pill: click to jump to the error line (moved to M4, which has the real code panel)
+- [x] Status pill: click to jump to the error line (done in M4 step 1)
 - [x] Full-screen presentation mode (⇧⌘F; Esc leaves)
 - [x] Reduce Transparency (solid background instead of glass) and Reduce Motion (no zoom animation) fallbacks
 - [x] Unit tests for zoom clamping, fit, the palettes, and contrast are written in `CanvasTests.swift`. They have not been run through the test target (see M2); the same checks passed when run directly
@@ -149,11 +149,14 @@ Built and checked with real hit-testing, real events sent to the real classes, a
 Found while measuring: Mermaid itself takes about 0.8 to 1 s to draw 200 nodes with 392 edges, over the 500 ms target in the spec. That is Mermaid's layout time and is not caused by highlighting. A typical diagram is far faster.
 
 ## M4: Editor and extended Mermaid
-- [ ] Code panel (inspector) with Code and Config tabs, resizable and hideable (M3 has a temporary panel that can be shown or hidden)
-- [ ] Status pill: click to jump to the error line in the code editor
-- [ ] Code editor: line numbers, undo/redo, find/replace
-- [ ] Debounced live preview (~400 ms)
-- [ ] Inline error display with line number; keep last valid render
+Step 1 (23 Nov 2026), built and compiled; not yet looked at in the running app:
+- [x] Code panel on the left (your choice; `.inspector` can only sit on the right, so it is an `HSplitView`): resizable by dragging the divider (240 to 700 pt), hidden with ⌥⌘I or the toolbar button, hidden in presentation mode
+- [ ] Config tab (comes with frontmatter, themes, looks, and layout engine below; the panel has only the code editor until then)
+- [x] Status pill: click an error that has a line to open the panel and select that line (`CodeEditorView`, `CodePanel`)
+- [x] Code editor (`CodeEditorView`, an `NSTextView` with a line number ruler): line numbers, undo/redo, find/replace (⌘F), no smart quotes or dashes
+- [x] Debounced live preview (~400 ms; was already in `DiagramDetailView`)
+- [x] Inline error with line number below the editor; the last valid render stays on the canvas
+- [ ] Look at the editor in the running app: typing, line numbers while scrolling, an empty last line, ⌘F, undo, the pill jump, the panel resize
 - [ ] Layout toggle: code only / split / canvas only
 - [ ] Syntax highlighting including frontmatter
 - [ ] Frontmatter and `%%{init}%%` support
@@ -217,8 +220,4 @@ Found while measuring: Mermaid itself takes about 0.8 to 1 s to draw 200 nodes w
 - Each background gets its own blue and orange highlight pair, chosen for visibility; status wording is "N outgoing, M incoming"; Esc clears a pin before leaving presentation mode (may change after real use); the highlight tests are kept
 
 ## Open questions
-- Solarized Dark (`#002B36`, assumed) or Solarized Light (`#FDF6E3`)?
-- Should node fills and text follow the palette too? (Only the background and arrows do for now, so text drawn directly on a dark canvas may be hard to read.)
-- Adjust the proposed hex values after seeing them on screen
-- Is the 8% edge dimming right for 2.5 px lines? (Check on screen.)
-- Do the per-background highlight colors look clear on screen? (Sepia first.)
+All answered on 23 Nov 2026: Solarized Dark is kept; node fills and text stay as they are; the hex values are fine; 8% edge dimming is right for now; the highlight colors read clearly.
