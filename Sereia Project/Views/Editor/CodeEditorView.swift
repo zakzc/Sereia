@@ -35,6 +35,7 @@ struct CodeEditorView: NSViewRepresentable {
         textView.autoresizingMask = .width
         textView.textContainerInset = NSSize(width: 4, height: 8)
         textView.string = text
+        Coordinator.highlight(textView)
 
         let scrollView = NSScrollView()
         scrollView.documentView = textView
@@ -54,6 +55,7 @@ struct CodeEditorView: NSViewRepresentable {
         // Only when the text changed from outside; typing already updates the binding.
         if textView.string != text {
             textView.string = text
+            Coordinator.highlight(textView)
         }
         if let jump, jump.id != context.coordinator.lastJumpID {
             context.coordinator.lastJumpID = jump.id
@@ -89,6 +91,32 @@ struct CodeEditorView: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             parent.text = textView.string
+            Self.highlight(textView)
+        }
+
+        /// Colors the code with temporary attributes, which are not part of the text and not in the undo history.
+        static func highlight(_ textView: NSTextView) {
+            guard let layoutManager = textView.layoutManager else { return }
+            let all = NSRange(location: 0, length: (textView.string as NSString).length)
+            layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: all)
+            for token in MermaidSyntax.tokens(in: textView.string) {
+                layoutManager.addTemporaryAttribute(.foregroundColor, value: token.kind.color, forCharacterRange: token.range)
+            }
+        }
+    }
+}
+
+private extension MermaidTokenKind {
+    /// System colors, so the text reads in light and dark mode.
+    var color: NSColor {
+        switch self {
+        case .diagramType: return .systemPurple
+        case .keyword: return .systemPink
+        case .arrow: return .systemOrange
+        case .string: return .systemGreen
+        case .comment: return .systemGray
+        case .directive: return .systemTeal
+        case .frontmatterKey: return .systemIndigo
         }
     }
 }

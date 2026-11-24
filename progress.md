@@ -149,26 +149,44 @@ Built and checked with real hit-testing, real events sent to the real classes, a
 Found while measuring: Mermaid itself takes about 0.8 to 1 s to draw 200 nodes with 392 edges, over the 500 ms target in the spec. That is Mermaid's layout time and is not caused by highlighting. A typical diagram is far faster.
 
 ## M4: Editor and extended Mermaid
-Step 1 (23 Nov 2026), built and compiled; not yet looked at in the running app:
+Split into seven steps, each shippable on its own. Do them in order.
+
+### M4.1 Code editor (built 23 Nov 2026, checked in the running app)
 - [x] Code panel on the left (your choice; `.inspector` can only sit on the right, so it is an `HSplitView`): resizable by dragging the divider (240 to 700 pt), hidden with ⌥⌘I or the toolbar button, hidden in presentation mode
-- [ ] Config tab (comes with frontmatter, themes, looks, and layout engine below; the panel has only the code editor until then)
 - [x] Status pill: click an error that has a line to open the panel and select that line (`CodeEditorView`, `CodePanel`)
 - [x] Code editor (`CodeEditorView`, an `NSTextView` with a line number ruler): line numbers, undo/redo, find/replace (⌘F), no smart quotes or dashes
 - [x] Debounced live preview (~400 ms; was already in `DiagramDetailView`)
 - [x] Inline error with line number below the editor; the last valid render stays on the canvas
-- [ ] Look at the editor in the running app: typing, line numbers while scrolling, an empty last line, ⌘F, undo, the pill jump, the panel resize
+- [x] Syntax highlighting (`MermaidSyntax` tokenizer in Models; colors applied in `CodeEditorView` as temporary attributes, so undo and the saved text are untouched): diagram type, line-start keywords, arrows, strings, `%%` comments, `%%{init}%%` directives, frontmatter and its keys. Checked on a sample through the tokenizer; not yet looked at on screen. Not covered yet: text inside node brackets, numbers, and diagram-specific words that don't start a line
+- [x] Look at the editor in the running app: typing, line numbers while scrolling, an empty last line, ⌘F, undo, the pill jump, the panel resize
+
+### M4.2 Layout toggle and frontmatter
 - [ ] Layout toggle: code only / split / canvas only
-- [ ] Syntax highlighting including frontmatter
-- [ ] Frontmatter and `%%{init}%%` support
-- [ ] Themes (default, dark, forest, neutral, base) and a theme variable editor
-- [ ] Looks: classic and handDrawn
-- [ ] Layout engines: dagre and ELK (bundle `@mermaid-js/layout-elk`)
-- [ ] KaTeX math, markdown strings, Font Awesome icons
-- [ ] Bundle a curated set of icon packs for Architecture diagrams (check the app size)
-- [ ] Per-diagram theme, look, and layout engine (stored in the frontmatter)
+- [ ] Config tab shell in the code panel (Code and Config tabs; the tabs below fill it)
+- [ ] Frontmatter and `%%{init}%%` support (read, and write back without losing the user's text)
 - [ ] Preserve `accTitle` / `accDescr`
+
+### M4.3 Themes
+- [ ] Themes (default, dark, forest, neutral, base) in the Config tab
+- [ ] Theme variable editor (for `base`)
+- [ ] Store the theme per diagram in the frontmatter
+
+### M4.4 Looks and layout engines
+- [ ] Looks: classic and handDrawn
+- [ ] Layout engines: dagre and ELK (bundle `@mermaid-js/layout-elk`; check the app size)
+- [ ] Store look and layout engine per diagram in the frontmatter
+
+### M4.5 Extended syntax
+- [ ] KaTeX math
+- [ ] Markdown strings
+- [ ] Font Awesome icons
+- [ ] Bundle a curated set of icon packs for Architecture diagrams (check the app size)
+
+### M4.6 Diagram types and templates
 - [ ] Support all diagram types (core + extended); decide on ZenUML
 - [ ] Template menu and Samples gallery for every diagram type
+
+### M4.7 Safety and regression
 - [ ] Link handling: disable click callbacks, confirm before opening URLs
 - [ ] Render regression test: one sample per diagram type
 
