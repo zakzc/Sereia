@@ -88,6 +88,7 @@
     #diagram svg.hl-animate g.edgeLabel { transition: opacity 0.12s ease-out; }
 </style>
 <script src="mermaid.min.js"></script>
+<script src="mermaid-layout-elk.iife.js"></script>
 </head>
 <body>
 <div id="diagram"></div>
@@ -324,7 +325,13 @@
         return JSON.stringify(rects);
     }
 
+    let elkRegistered = false;
+
     function configure(options) {
+        if (!elkRegistered) {
+            mermaid.registerLayoutLoaders(sereiaElk.default);
+            elkRegistered = true;
+        }
         mermaid.initialize({
             startOnLoad: false,
             securityLevel: "strict",

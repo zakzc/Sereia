@@ -34,6 +34,19 @@ struct DiagramDetailView: View {
         .navigationTitle($diagram.title)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                Menu("Style", systemImage: "paintbrush") {
+                    Picker("Look", selection: style("look", default: "classic")) {
+                        Text("Classic").tag("classic")
+                        Text("Hand-Drawn").tag("handDrawn")
+                    }
+                    .pickerStyle(.inline)
+                    Picker("Layout", selection: style("layout", default: "dagre")) {
+                        Text("Dagre").tag("dagre")
+                        Text("ELK").tag("elk")
+                    }
+                    .pickerStyle(.inline)
+                }
+                .help("Look and Layout")
                 Button("Code", systemImage: "sidebar.left") { showCode.toggle() }
                     .help("Show or Hide Code (⌥⌘I)")
                 Button("Present", systemImage: "play.rectangle") { setPresenting(true) }
@@ -89,6 +102,12 @@ struct DiagramDetailView: View {
     }
 
     // MARK: Actions
+
+    /// A frontmatter `config` key as a picker choice. The default value is stored as no key at all.
+    private func style(_ key: String, default fallback: String) -> Binding<String> {
+        Binding(get: { DiagramStyle.value(of: key, in: diagram.code) ?? fallback },
+                set: { diagram.code = DiagramStyle.set(key, to: $0 == fallback ? nil : $0, in: diagram.code) })
+    }
 
     /// Opens the code panel and puts the cursor on the line with the error.
     private func jumpToLine(_ line: Int) {

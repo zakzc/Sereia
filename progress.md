@@ -171,10 +171,13 @@ Split into seven steps, each shippable on its own. Do them in order.
 - [ ] Theme variable editor (for `base`)
 - [ ] Store the theme per diagram in the frontmatter
 
-### M4.4 Looks and layout engines
-- [ ] Looks: classic and handDrawn
-- [ ] Layout engines: dagre and ELK (bundle `@mermaid-js/layout-elk`; check the app size)
-- [ ] Store look and layout engine per diagram in the frontmatter
+### M4.4 Looks and layout engines (built 24 Nov 2026; M4.2 and M4.3 skipped for now)
+- [x] Looks: classic and handDrawn (Mermaid reads `look` from the frontmatter `config:` block)
+- [x] Layout engines: dagre and ELK. `@mermaid-js/layout-elk` 1.0.2 is bundled as one script (`Resources/mermaid-layout-elk.iife.js`, 2.4 MB, with its MIT license), because the web view can't load ES modules from files. Built with esbuild from the npm package; registered in `render.html`
+- [x] Stored per diagram in the frontmatter (`DiagramStyle` reads and writes `look` and `layout` in `config:`; classic and dagre, the defaults, are stored as no key). Without M4.2 there is no Config tab yet, so a **Style** menu in the toolbar sets them
+- [x] Checked in a web view: the bundled page renders with `layout: elk` and `look: handDrawn` (the drawing changes size and has the hand-drawn paths); `DiagramStyle` checked on adding, replacing, and removing keys, existing frontmatter, and its own indentation
+- [ ] Look at it in the running app: the Style menu (checkmarks follow the code, edits in the code update the menu), ELK on a large diagram, handDrawn on a few diagram types, highlighting still working with ELK and handDrawn, thumbnails
+- Not done: the Config tab (M4.2). `layout`/`look` set with `%%{init}%%` are not read by the menu. The app is about 2.4 MB larger
 
 ### M4.5 Extended syntax
 - [ ] KaTeX math
