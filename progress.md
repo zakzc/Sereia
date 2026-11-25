@@ -205,8 +205,11 @@ Split into seven steps, each shippable on its own. Do them in order.
 - [ ] Unit tests for import/export parsing and link decoding
 
 ## M6: Polish
-- [x] App icon artwork: a mermaid in the style of `mermaid.png`, drawn as a vector (`Design/AppIcon.svg`) and exported to `AppIcon.appiconset` (16 to 1024 px, transparent background)
-- [ ] Select the icon in Xcode: target `Sereia Project` > General > App Icons > App Icon = `AppIcon` (my tools can't set `ASSETCATALOG_COMPILER_APPICON_NAME`; until then the icon isn't compiled into the app)
+- [x] App icon artwork: now the mermaid from `mermaid-2.ico` (25 Nov 2026), converted to the ten `AppIcon.appiconset` sizes. The 512 and 1024 px sizes are scaled up from the 256 px source, so they are a little soft; a 1024 px original would fix that. (The earlier vector, `Design/AppIcon.svg`, is in git history.)
+- [ ] Select the icon in Xcode: target `Sereia Project` > Build Settings > All > filter `AppIcon` > **Asset Catalog App Icon Set Name** = `AppIcon` (my tools can't set `ASSETCATALOG_COMPILER_APPICON_NAME`). Until then Xcode builds have no icon. The copy in `/Applications` has one, because it was built with `xcodebuild ... ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon`
+- [ ] Untick Target Membership for `mermaid-2.ico` (it is being copied into the app bundle)
+- [x] Installed app: a Release build is copied to `/Applications/Sereia.app` (ad-hoc signed, local use). It does not update itself; rebuild with `xcodebuild -project "Sereia Project.xcodeproj" -scheme "Sereia Project" -configuration Release -derivedDataPath /tmp/sereia-release ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon build`, quit Sereia, and copy the result over it
+- [x] Larger diagrams (25 Nov 2026): `render.html` sets Mermaid's `maxTextSize` to 500,000 characters (default 50,000) and `maxEdges` to 2,000 (default 500). A test graph of 550 nodes and 1,820 edges rendered in about 10 s. Raise `maxEdges` if a graph passes 2,000 edges
 - [ ] Untick Target Membership for `mermaid.png` (it is being copied into the app bundle); delete it if you no longer need the 128 px original
 - [ ] Check how macOS 26 draws the transparent icon in the Dock (it may add its own plate behind it)
 - [ ] Version history (last 20 snapshots) — nice-to-have

@@ -336,6 +336,9 @@
             startOnLoad: false,
             securityLevel: "strict",
             suppressErrorRendering: true,
+            // Mermaid's defaults are 50,000 characters and 500 edges, which large diagrams exceed.
+            maxTextSize: 500000,
+            maxEdges: 2000,
             theme: (options && options.theme) || "default"
         });
     }
