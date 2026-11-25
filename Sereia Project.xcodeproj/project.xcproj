@@ -26,6 +26,7 @@
     { "path": "spec.md", "target-membership": [ "Sereia Project/resources" ] },
     { "path": "progress.md", "target-membership": [ "Sereia Project/resources" ] },
     { "path": "mermaid.png", "target-membership": [ "Sereia Project/resources" ] },
+    { "path": "mermaid-2.ico", "target-membership": [ "Sereia Project/resources" ] },
   ],
   "targets": [
     {
